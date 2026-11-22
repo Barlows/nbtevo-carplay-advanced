@@ -4,7 +4,7 @@ Until 1.4.4 every touchscreen event (each move of a swipe) and every touchpad ev
 with dlopen + dlsym, and every knob rotation opened the knob_zoom switch on the disk (two lookups when it is off). Built for this
 computer: pinch.c as a shared library, a stand-in libconn_carplay.so with the originals, and a host program that loads both and counts
 dlopen calls and switch-file opens (its dlopen / open / clock_gettime / pthread_create are the ones pinch.c binds to: -rdynamic)."""
-import subprocess, tempfile, unittest
+import subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -83,11 +83,14 @@ class PinchInputPath(unittest.TestCase):
         cls.pin = d / 'libcppinch.so'
         cls.exe = d / 'main'
         cc = ['cc', '-w']
-        subprocess.run(cc + ['-shared', '-fPIC', '-Wl,-soname,libconn_carplay.so', '-o', str(cls.conn), str(d / 'conn.c')], check=True)
-        subprocess.run(cc + ['-shared', '-fPIC', '-o', str(cls.pin), str(ROOT / 'src' / 'pinch.c')], check=True)
+        mac = sys.platform == 'darwin'                                          # the library's own name: -install_name there
+        name = '-Wl,-install_name,libconn_carplay.so' if mac else '-Wl,-soname,libconn_carplay.so'
+        subprocess.run(cc + ['-shared', '-fPIC', name, '-o', str(cls.conn), str(d / 'conn.c')], check=True)
+        flat = ['-Wl,-flat_namespace'] if mac else []                           # macOS: the host program's open / dlopen bind
+        subprocess.run(cc + ['-shared', '-fPIC'] + flat + ['-o', str(cls.pin), str(ROOT / 'src' / 'pinch.c')], check=True)
         subprocess.run(cc + ['-rdynamic', '-o', str(cls.exe), str(d / 'main.c'), '-ldl'], check=True)
         r = subprocess.run([str(cls.exe), str(cls.conn), str(cls.pin)], capture_output=True, text=True, timeout=30,
-                           env={'LD_LIBRARY_PATH': str(d), 'PATH': '/usr/bin:/bin'})
+                           env={'DYLD_LIBRARY_PATH' if sys.platform == 'darwin' else 'LD_LIBRARY_PATH': str(d), 'PATH': '/usr/bin:/bin'})
         cls.out = {l.split()[0]: l.split()[1:] for l in r.stdout.splitlines()}
         cls.raw = r.stdout + r.stderr
 

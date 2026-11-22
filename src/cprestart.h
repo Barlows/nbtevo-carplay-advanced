@@ -144,7 +144,7 @@ inline bool exeIsMmIpod(const char *p) {
 // nbt-aad's exePath: the executable path of pid into exe (cap bytes). 1 = from /proc/<pid>/exefile, 2 = from /proc/<pid>/as
 // (DCMD_PROC_MAPDEBUG_BASE), 0 = no such process (or neither can be read)
 inline int exePath(int pid, char *exe, unsigned cap) {
-  char path[64];
+  char path[256];  // room for a test's fake /proc (macOS temp paths are long; on the unit it is /proc)
   snprintf(path, sizeof path, "%s/%d/exefile", CPR_PROC, pid);
   int fd = open(path, 0);
   if (fd >= 0) {
