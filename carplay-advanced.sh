@@ -26,7 +26,7 @@ LC_ALL=C
 export LC_ALL
 umask 022
 
-VERSION=1.4.6
+VERSION=1.5.0
 REMOTE_NODE=/net/hu-omap
 STAGE=/fs/sda1/opt/carplay-advanced-upload            # upload folder on hu-omap (runs from a computer), removed afterwards
 SSH_HOST=root@169.254.199.99                          # the head unit over ENET (sshd on hu-jacinto)
@@ -83,7 +83,7 @@ FILES_FULL="CarPlayMenu.manifest CarPlayMenu.xml CarPlayMenu_ALL_Texts.zip libCa
 LIBS_FULL="libCarPlayMenu.so $RGHOOKS libcppinch.so libcpreboot.so libcpprobe.so"
 # HUD-only: the route guidance, and the HUD-only menu (libCarPlayMenu-hud.so / CarPlayMenu-hud.xml, installed as libCarPlayMenu.so /
 # CarPlayMenu.xml; the HMI shows it where the car is coded for apps). The mm-ipod wrapper is built on the unit.
-FILES_HUD="$RGHOOKS libcpprobe.so libcpreboot.so boot.sh CarPlayMenu.manifest CarPlayMenu-hud.xml CarPlayMenu_ALL_Texts.zip libCarPlayMenu-hud.so"
+FILES_HUD="$RGHOOKS libcpprobe.so libcpreboot.so boot.sh restart.sh CarPlayMenu.manifest CarPlayMenu-hud.xml CarPlayMenu_ALL_Texts.zip libCarPlayMenu-hud.so"
 LIBS_HUD="$RGHOOKS libcpprobe.so libcpreboot.so libCarPlayMenu-hud.so"     # libcpreboot.so: "restart" where there is no OnOffDSICommander
 FILES=$FILES_FULL
 LIBS=$LIBS_FULL
@@ -113,6 +113,9 @@ fi
 # 1807-490 Build 29 (BMW F11 retrofit, ghackt/Carplay-advanced-installer issue #2): 006_017_006's code moved by 0x2f28; the scan finds
 # all of it, flag code included. It has no libconn_carplay.so row: that file's hash was not reported (supported_as checks only the
 # rows a build has; libcppinch.so hooks libconn_carplay.so by symbol name, not address). Add the row once `status` prints it.
+# 1803-510-1749I Build 66 (BMW F30 335d, issue #22): the rows and the plugin's entry are the car's own scan (installer 1.3.0), with
+# which the full install ran in that car. 1811-490 Build 34 (PR #16): mapped by hand from the car's file ("scan none": the scan's
+# patterns do not find its ctl).
 # To add one: hash both files on that head unit (sh carplay-advanced.sh status prints them), add the addresses to src/cpm.cpp
 # (kBuilds) and its lines here.
 supported_table() {
@@ -136,6 +139,9 @@ ID5_1903-490-1837J_Build_41      libconn_carplay.so  062a20f49fc4f4bab1a7e3b9a59
 ID5_1903-490-1837J_Build_41      scan                4c4996307ff9e38024fb2904a3093124668f198715a68903704453531ec42532
 ID5_1807-490-1809H_Build_29      HmiMain3D           5e74cde50c01dbf9c104188fadf50c6f8642c5d0715038d150d85dda4e2112c7
 ID5_1807-490-1809H_Build_29      scan                634094fde1454b131cf1bfabc8c19fb953ab2af79e9b02fff0e879eff91e7bf8
+ID5_1803-510-1749I_Build_66      HmiMain3D           084d0d3236d69bcfbacb2cb73827e2e88c7559e1eca5c1c03ab952805f2b0748
+ID5_1803-510-1749I_Build_66      libconn_carplay.so  062a20f49fc4f4bab1a7e3b9a5910d12ba8e6b70895a434291c20d83ee0a5f85
+ID5_1803-510-1749I_Build_66      scan                2d92128726493e04bfa883ccf0c32ea732853d6126ef2ac2f2b9a1e581d61a09
 EOF
 }
 # supported_as <sha256 of HmiMain3D> <sha256 of libconn_carplay.so>: prints the matching software, nothing if none
@@ -445,7 +451,10 @@ restart_unit() {
             sleep "$RESTART_WAIT"
         fi
         [ -n "$REBOOT_LIB" ] || { say 'The restart did not happen. Reboot manually.'; exit 3; }
-        say "$ONOFF appreset did not restart the head unit; restarting with $REBOOT_LIB instead."
+        # issue #27 (1903-490 Build 41): /opt/core/bin/OnOffDSICommander there stops at once with "ldd:FATAL: Could not load library
+        # libsys_dsi_servicebroker.cpp-ne.so.4", so the plugin's reboot is the restart on that build
+        say "$ONOFF appreset did not restart the head unit (on some builds it cannot load its own libraries); restarting with"
+        say "  $REBOOT_LIB instead."
         LD_PRELOAD=$REBOOT_LIB /bin/cat < /dev/null
         say 'The reboot did not happen (libcpreboot.so returned). Reboot manually.'; exit 3
     else
@@ -1057,7 +1066,9 @@ Result: (what the cluster / HUD shows: arrow, distance, street, lanes)"
         MODE=${MODE_REQ:-$(default_mode)}; apply_mode
         gen=$([ "$KIND" = id6 ] && echo 'iDrive 6' || echo 'iDrive 5')
         ok "Head unit: $gen, ${hmi_version:-unknown}"
-        [ "$ACTION" = check ] || ok "Install mode: $MODE${MODE_REQ:+ (chosen)}${MODE_REQ:- (recommended for this HMI; --full / --hud to change)}"
+        # (until 1.5.0 the second expansion was ${MODE_REQ:-...}, which printed the chosen mode again: "hud (chosen)hud", issue #27)
+        if [ -n "$MODE_REQ" ]; then mode_why=' (chosen)'; else mode_why=' (recommended for this HMI; --full / --hud to change)'; fi
+        [ "$ACTION" = check ] || ok "Install mode: $MODE$mode_why"
         # mm-ipod, in every mode: with the directions installed it is a link to the wrapper, so its kept original copy is hashed
         mm_path=$MMIPOD
         if omap "/bin/ksh -c '[ -L $MMIPOD ] && [ -f $MMIPOD_BIN ]'" < /dev/null; then mm_path=$MMIPOD_BIN; fi
@@ -2010,9 +2021,10 @@ if [ "$ACTION" = install ]; then
     say 'Plugin files staged and compared with the originals.'
 fi
 
-# id6: the route-guidance wrapper the menu plugin would build at runtime (there is no menu plugin on id6). The original mm-ipod is copied
-# in so the wrapper can exec it (the shadow link would otherwise point at the wrapper itself); the switch turns boot.sh's relink on.
-# Staged like the plugin so the same transaction / rollback covers it (staged-settings -> $SETTINGS on commit).
+# HUD-only (the default on iDrive 6): the route-guidance wrapper the menu plugin would build at runtime (the HUD-only menu does not).
+# The original mm-ipod is copied in so the wrapper can exec it (the shadow link would otherwise point at the wrapper itself); the
+# switch turns boot.sh's relink on. Staged like the plugin so the same transaction / rollback covers it (staged-settings -> $SETTINGS
+# on commit).
 if [ "$ACTION" = install ] && [ "$MODE" = hud ]; then
     # A second --hud install on top of one (issue #9: "missing or already a link"): mm-ipod is then the plugin's own link to the
     # wrapper, and the original is the one kept in $ORIG when the first install made that link (compared when it was kept).
@@ -2039,13 +2051,16 @@ WRAP
     ksh -n "$BACKUP/staged-settings/mm-ipod" >/dev/null 2>&1 || die 'The generated mm-ipod wrapper does not parse with ksh -n.'
     chmod 755 "$BACKUP/staged-settings/mm-ipod"
     echo 1 > "$BACKUP/staged-settings/hud_guidance" || die 'Cannot stage the hud_guidance switch.'     # not empty: see "1. backups"
+    # 1.5.0 (issue #29): the HUD-only menu's touchpad rows write Connectivity's carplay.ini copy only on iDrive 6, whose HMI passes the
+    # touchpad to CarPlay itself (iDrive 5 needs the full plugin's hook); the plugin cannot tell the two apart, the installer can
+    if [ "$KIND" = id6 ]; then echo 1 > "$BACKUP/staged-settings/idrive6" || die 'Cannot stage the iDrive 6 marker.'; fi
     # The earlier folder's HUD settings go into the new one (1.3.3): the menu's HUD effects, colour and debug log, the HUD tuning and
     # the handle maps the plugin learnt (hud_*), the KOMBI street's width (kombi_*, 1.3.5), and debug_log. The rest of it stays in the
     # backup only: an earlier full install's layouts, carplay.ini and Connectivity wrapper must not be linked by boot.sh in a
     # turn-by-turn install.
     kept=
     if [ -d "$SETTINGS" ]; then
-        for f in "$SETTINGS"/hud_* "$SETTINGS"/kombi_* "$SETTINGS"/debug_log; do
+        for f in "$SETTINGS"/hud_* "$SETTINGS"/kombi_* "$SETTINGS"/debug_log "$SETTINGS"/remap_touchpad "$SETTINGS"/touchpad_mm; do
             n=${f##*/}
             [ "$n" != hud_guidance ] || continue
             if [ -f "$f" ] && [ ! -L "$f" ]; then

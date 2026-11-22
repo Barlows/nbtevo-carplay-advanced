@@ -134,6 +134,7 @@ int main() {
     else if (!strcmp(cmd, "guide")) { Guide g; bool ok = readGuide(g); printf("GUIDE %d FROM %u ROAD %s\n", ok, g.roadFrom, g.road); }
     else if (!strcmp(cmd, "fixed")) { g_mirrorFixed = 1; g_mirror = 0; }   // hud_inst "0"
     else if (!strcmp(cmd, "layout6wb")) { use6wb("switch file hud_layout"); layoutLine(); }
+    else if (!strcmp(cmd, "setup1f")) { hudh::Map m = { 0x17, 0x1a, 0x1b, 0x1c, 0x1f, 0x20, 0x35 }; useMap(m, "test"); }  // a 6WB set-up
     else if (!strcmp(cmd, "detect")) { detectLayout(); layoutLine(); }
     else if (!strcmp(cmd, "retry")) { printf("SWITCHED %d\n", layoutRetry(nowMs())); layoutLine(); }
     else if (!strcmp(cmd, "refused")) { printf("SWITCHED %d\n", refusedSwitch()); layoutLine(); }
@@ -243,6 +244,26 @@ class Hud6wbPath(unittest.TestCase):
         self.assertEqual({h for i, h in pics if i == 2}, {bytes([0, 0x1f])})                # with the same 6WB handles
         self.assertTrue([l for l in out if 'copies to HUDTerminal 82/02 at device 0102 with the same 6WB handles' in l])
         self.assertFalse([1 for _, i, f, _ in self.calls(out) if f == 0xC04 and i == 2])  # the size question stays on 82/00
+
+    def test_set_up_picture_0x1f_is_a_6wb(self):
+        # 1.5.0 (tangshijiao, issue #6, BMW F35): its 6WB answered the size question for 0x1F and for 5; a set-up map with picture 0x1F
+        # decides first, without asking
+        out = self.run_h('model 3', 'setup1f', 'detect')
+        self.assertTrue(self.line(out, 'LAYOUT')[-1].startswith('LAYOUT 6wb GUESS 0 HANDLES 23 26 27 28 31 32'), out)
+        self.assertFalse([1 for _, _, f, _ in self.calls(out) if f == 0xC04])
+        self.assertTrue([l for l in out if "the set-up's picture is 0x1f" in l])
+
+    def test_car_type_hud_only(self):
+        # 1.5.0 (issue #1, BMW F06 6WB + HUD): "BMW 6WB, HUD only" draws on 82/02 alone, with the 6WB layout and no copies
+        car = Path(self.tmp.name) / 'hud_car'
+        car.write_text('hud_only\n')
+        try:
+            out = self.run_h('two', 'switches', 'detect', 'draw')
+        finally:
+            car.unlink()
+        self.assertTrue(self.line(out, 'LAYOUT')[-1].startswith('LAYOUT 6wb'), out)
+        self.assertEqual({i for _, i, f, _ in self.calls(out) if f == 0x21D}, {2})
+        self.assertTrue([l for l in out if 'drawing on HUDTerminal 82/02 only, no copies (car type BMW 6WB, HUD only)' in l])
 
     def test_6wb_switch_file_starts_copies_too(self):
         out = self.run_h('two', 'layout6wb', 'draw')

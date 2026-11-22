@@ -14,12 +14,12 @@ def app_of(path):
 class MenuCarType(unittest.TestCase):
     def cars(self):
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
-        block = cpm[cpm.index('const CarType kCars[5] = {'):]
+        block = cpm[cpm.index('const CarType kCars[kCarN] = {'):]
         block = block[:block.index('};')]
         return [(int(a), int(m), w, l) for a, m, w, l in re.findall(r'\{ (\d+), (\d+), "([^"]+)", "([^"]+)" \}', block)]
 
     def test_table(self):
-        self.assertEqual([c[2] for c in self.cars()], ['auto', '6wa', '6wb', '6wb_hud', 'mini'])
+        self.assertEqual([c[2] for c in self.cars()], ['auto', '6wa', '6wb', '6wb_hud', 'hud_only', 'mini'])   # 1.5.0: hud_only (#1)
 
     def test_both_menus_have_the_submenu(self):
         for f in ('CarPlayMenu.xml', 'CarPlayMenu-hud.xml'):
@@ -45,12 +45,12 @@ class MenuCarType(unittest.TestCase):
             with zipfile.ZipFile(out) as z:
                 for n in z.namelist():
                     body = z.read(n).decode('utf-8')
-                    for i in range(26, 33):
+                    for i in list(range(26, 33)) + [33]:
                         self.assertRegex(body, r'(?m)^%d=.+$' % i, n)
         app = app_of(ROOT / 'plugin' / 'CarPlayMenu.xml')
         tid = {int(m.get('id')): int(m.get('textId')) for m in app.find('models') if m.get('textId')}
         radios = app.find("hmiStates/hmiState[@id='121']/components").findall('radiobutton')
-        self.assertEqual([tid[int(r.get('textModel'))] for r in radios], [27, 28, 29, 30, 31])
+        self.assertEqual([tid[int(r.get('textModel'))] for r in radios], [27, 28, 29, 30, 33, 31])
 
     def test_restart_carplay_row(self):
         # 1.4.4: "Restart CarPlay" (1.4.3; 1.4.1 / 1.4.2 "Restart head unit") in the main menu right under "Car and HUD type >", in both
@@ -74,7 +74,7 @@ class MenuCarType(unittest.TestCase):
         reg = cpm[cpm.index('d.stub = onRestartCarPlay;'):][:120]
         self.assertIn('self->addHandler(kActRestartCarPlay, d);', reg)
         # registered outside the "if (!kHudOnly)" block: the HUD-only menu has it too
-        init = cpm[cpm.index('static const Stub cars[5]'):cpm.index('d.stub = onRestartCarPlay;')]
+        init = cpm[cpm.index('static const Stub cars[kCarN]'):cpm.index('d.stub = onRestartCarPlay;')]
         self.assertNotIn('kHudOnly', init)
         h = cpm[cpm.index('bool onRestartCarPlay('):]
         h = h[:h.index('\n}\n')]
@@ -86,9 +86,11 @@ class MenuCarType(unittest.TestCase):
             subprocess.run([sys.executable, '-I', str(ROOT / 'src' / 'texts.py'), str(out)], check=True)
             with zipfile.ZipFile(out) as z:
                 self.assertIn('32=Restart CarPlay', z.read('en-US.txt').decode('utf-8'))
-        # Restart to apply (full menu, restart.sh) still restarts the head unit, with 1.4.2's ECU reset first
+        # Restart to apply (restart.sh) still restarts the head unit, with libcpreboot.so's sync + sysmgr_reboot (1.5.0: without
+        # ghackt's 1.4.2 ECU reset over the diagnostic port, which was not tried in a car)
         rs = (ROOT / 'plugin' / 'restart.sh').read_text()
-        self.assertIn('CPREBOOT_HSFZ=1 LD_PRELOAD=$P/libcpreboot.so /bin/cat < /dev/null 2>> $LOG', rs)
+        self.assertIn('LD_PRELOAD=$P/libcpreboot.so /bin/cat < /dev/null', rs)
+        self.assertNotIn('CPREBOOT_HSFZ', rs)
 
     def test_effect_colour_first_in_hud_effects(self):
         # 1.4.3: Effect colour > above Fill toward the turn and Blink near the turn, in both menus

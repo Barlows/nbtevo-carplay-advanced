@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CPM = (ROOT / 'src' / 'cpm.cpp').read_text()
-TILTS = {name: json.loads((ROOT / 'src' / ('tilt_%s.json' % name)).read_text())['words'] for name in ('006', '1703', '1607', '1903', '1807')}
+TILTS = {name: json.loads((ROOT / 'src' / ('tilt_%s.json' % name)).read_text())['words'] for name in ('006', '1703', '1607', '1903', '1807', '1811', '1803i')}
 
 
 def kbuilds():
@@ -88,7 +88,8 @@ class TiltTables(unittest.TestCase):
     def test_kbuilds_entries(self):
         b = kbuilds()
         self.assertEqual(set(b), {'ID5_1803-510-1749MA Build 71', 'ID5_1703-490-1650ZD Build 139', 'ID5_1607-490-1610T Build 153',
-                                  'ID5_1903-490-1837J Build 41', 'ID5_1807-490-1809H Build 29'})
+                                  'ID5_1903-490-1837J Build 41', 'ID5_1807-490-1809H Build 29', 'ID5_1811-490-1827D Build 34',
+                                  'ID5_1803-510-1749I Build 66'})
         e = b['ID5_1607-490-1610T Build 153']
         self.assertEqual(e[:9], [0x8b4d24, 0x1ec2a24, 0x4d64, 0x1ec2984, 0x51b4, 8, 0xc, 0x18, 0x1c])
         self.assertEqual(e[9], 'kTilt1607')
@@ -122,6 +123,41 @@ class TiltTables(unittest.TestCase):
                          '062a20f49fc4f4bab1a7e3b9a5910d12ba8e6b70895a434291c20d83ee0a5f85')
         self.assertEqual(len(rows[('ID5_1903-490-1837J_Build_41', 'scan')]), 64)
         self.assertNotIn(('ID5_1903-490-1837J_Build_41', 'fullscreen'), rows)
+
+    def test_kbuilds_1811(self):
+        # PR #16 (michalkulesza), read from the car's hash-verified HmiMain3D (sha256 31026b31...): 006's code with "pressed" in r7
+        e = kbuilds()['ID5_1811-490-1827D Build 34']
+        self.assertEqual(e[:9], [0x442c24, 0x1fec17c, 0x4e60, 0x1fec0dc, 0x52b0, 4, 8, 0x14, 0x18])
+        self.assertEqual(e[9:], ['kTilt1811', 'kFsCode1811', 1, 1, 1])
+        self.assertEqual((TILTS['1811'][10]['new'], TILTS['1811'][12]['new']), ('978d710c', '01a05007'))
+        self.assertEqual(e[1] - e[3], 0xa0)                         # the controller and playback sends, as in every build
+
+    def test_kbuilds_1803i(self):
+        # issue #22 (FreZZZeR, BMW F30 335d): the installer's scan of the car's own HmiMain3D (sha256 084d0d32...), with which the full
+        # install ran in the car; 006_017_006's code ("pressed" in r8) at its own addresses
+        e = kbuilds()['ID5_1803-510-1749I Build 66']
+        self.assertEqual(e[:9], [0x43c084, 0x1fd081c, 0x4e60, 0x1fd077c, 0x52b0, 4, 8, 0x14, 0x18])
+        self.assertEqual(e[9:], ['kTilt1803i', 'kFsCode1803i', 1, 1, 1])
+        self.assertEqual((TILTS['1803i'][10]['new'], TILTS['1803i'][12]['new']), ('978d810c', '01a05008'))
+        fs = CPM[CPM.index('const Word kFsCode1803i[] = {'):]
+        fs = re.findall(r'\{ (0x[0-9a-f]+), (0x[0-9a-f]+), (0x[0-9a-f]+) \}', fs[:fs.index('};')])
+        self.assertEqual([a for a, _, _ in fs], ['0x43bc38', '0x43bc54', '0x43ca44', '0x43d248', '0x43e528', '0x43e9cc', '0x43c118'])
+        self.assertEqual([o for _, o, _ in fs], ['0xe5d00108'] * 2 + ['0xe5d43108'] * 4 + ['0xe12fff33'])
+
+    def test_installer_lists_1811_and_1803i(self):
+        s = (ROOT / 'carplay-advanced.sh').read_text()
+        table = s[s.index('supported_table() {'):]
+        table = table[:table.index('\nEOF')]
+        rows = {tuple(l.split()[:2]): l.split()[2] for l in table.splitlines() if l.startswith('ID5_18')}
+        self.assertEqual(rows[('ID5_1811-490-1827D_Build_34', 'HmiMain3D')],
+                         '31026b3164be213d574bc41b1b69b3e7e1dfe1aef5ae00d9fbcc6790e82b6768')
+        self.assertEqual(rows[('ID5_1811-490-1827D_Build_34', 'scan')], 'none')          # the scan's patterns miss its ctl
+        self.assertEqual(rows[('ID5_1803-510-1749I_Build_66', 'HmiMain3D')],
+                         '084d0d3236d69bcfbacb2cb73827e2e88c7559e1eca5c1c03ab952805f2b0748')
+        self.assertEqual(rows[('ID5_1803-510-1749I_Build_66', 'libconn_carplay.so')],
+                         '062a20f49fc4f4bab1a7e3b9a5910d12ba8e6b70895a434291c20d83ee0a5f85')
+        self.assertEqual(rows[('ID5_1803-510-1749I_Build_66', 'scan')],
+                         '2d92128726493e04bfa883ccf0c32ea732853d6126ef2ac2f2b9a1e581d61a09')
 
     def test_kbuilds_1807(self):
         e = kbuilds()['ID5_1807-490-1809H Build 29']

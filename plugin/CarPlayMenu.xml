@@ -7,7 +7,7 @@
           Restart CarPlay, iDrive control >, Restart to apply
        81   HUD effects: Effect colour >, Fill toward the turn, Blink near the turn, HUD debug log
        93     Effect colour: Orange, Grey, White
-      121   Car and HUD type: Automatic, BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, MINI
+      121   Car and HUD type: Automatic, BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, BMW 6WB, HUD only, MINI
        41   iDrive control: Enable knob tilts, Touchpad >, Enable rotation as zoom
        44     Touchpad: Enable touchpad, Tap touchpad as click, Touchpad sensitivity >, Two fingers tap to back
        50       Touchpad sensitivity: Low, Medium, High -->
@@ -49,6 +49,7 @@
       <raAction id="126"/>
       <raAction id="127"/>
       <raAction id="128"/>
+      <raAction id="147"/>
       <raAction id="144"/>
     </actions>
     <models>
@@ -97,11 +98,13 @@
       <textIdModel id="136" textId="29"><synonyms/></textIdModel>
       <textIdModel id="137" textId="30"><synonyms/></textIdModel>
       <textIdModel id="138" textId="31"><synonyms/></textIdModel>
+      <textIdModel id="149" textId="33"><synonyms/></textIdModel>
       <raBoolModel id="129"/>
       <raBoolModel id="130"/>
       <raBoolModel id="131"/>
       <raBoolModel id="132"/>
       <raBoolModel id="133"/>
+      <raBoolModel id="148"/>
       <textIdModel id="145" textId="32"><synonyms/></textIdModel>
     </models>
     <events/>
@@ -146,6 +149,7 @@
           <radiobutton action="125" id="140" model="130" text="" textModel="135"/>
           <radiobutton action="126" id="141" model="131" text="" textModel="136"/>
           <radiobutton action="127" id="142" model="132" text="" textModel="137"/>
+          <radiobutton action="147" id="150" model="148" text="" textModel="149"/>
           <radiobutton action="128" id="143" model="133" text="" textModel="138"/>
         </components>
       </hmiState>

@@ -132,6 +132,8 @@ inline int slotOf(u8 inst) {
 }
 void readTextEnc();
 void textRefused(u32 now);  // a SetText refused (setText's coding fallback, 1.3.9)
+void textSeen(u16 h, u32 now);  // the HUD answered the BMW navigation's SetText on handle h (1.5.0, issue #28: learnTexts)
+volatile u32 g_textNo;          // our SetText refused on the terminal drawn on (1.5.0: learnTexts takes the navigation's after 2)
 bool g_streetDesc = true;  // 1.3.11: the street line falls back to the maneuver description (switch hud_street "road": off)
 void readBox2();                            // hud_box_2 (1.3.9)
 bool wordIs(const char *b, const char *w);  // a word at the start of a switch file
@@ -478,8 +480,10 @@ void onData(void *, void *is) {
       const u8 *a = p + 32 + (an == 7 ? 3 : 2);
       mirrorAnswer((u16)(p[32] << 8 | p[33]), (u16)(a[0] << 8 | a[1]), (u16)(a[2] << 8 | a[3]));
     }
-    if (dst == g_self && src != g_self && inst == g_inst && fkt == 0x210 && (op == 0xF || op == 9))
+    if (dst == g_self && src != g_self && inst == g_inst && fkt == 0x210 && (op == 0xF || op == 9)) {
+      g_textNo++;
       textRefused(nowMs());
+    }
     if (dst == g_self && src != g_self && inst == g_inst && (fkt == 0x21D || fkt == 0x220 || fkt == 0x20E)) {
       if (op == kOpResultAck)
         g_picTaken++;
@@ -508,6 +512,9 @@ void onData(void *, void *is) {
         }
       }
     }
+    // the HUD's answers to the navigation's texts on the terminal drawn on (1.5.0, issue #28): which handles its texts are on
+    if (op == kOpResultAck && src != g_self && dst != g_self && normal && inst == g_inst && fkt == 0x210 && dn >= 2)
+      textSeen((u16)(dd[0] << 8 | dd[1]), nowMs());
     if (op <= 8 && src != g_self && normal && drawing && !isOurs(fkt, dd, dn)) {  // another client (the BMW navigation) drawing
       if (inst == g_inst && dn >= 2 && (dd[0] << 8 | dd[1]) >= 0x18 && (dd[0] << 8 | dd[1]) <= 0x35)  // 6WB: the F54's end at 0x17
         g_seen6wb = 1;
@@ -734,17 +741,21 @@ void logBox(const char *why) {
 //   6wb      BMW 6WB cluster without a windscreen HUD: the 6WB layout, no copies to 82/02
 //   6wb_hud  BMW 6WB cluster with a windscreen HUD (issues #2 / #25 / #26): the 6WB layout, drawn on 82/00, copies to 82/02
 //   mini     MINI: the MINI box, the 6WA layout (a MINI cluster is not a 6WB), the terminal and copies as detected
-enum { kCarAuto = 0, kCar6wa, kCar6wb, kCar6wbHud, kCarMini };
+//   hud_only BMW 6WB cluster with a windscreen HUD, drawn on the HUD (82/02) alone (1.5.0, issue #1: an F06 owner wanted HUD only or
+//            6WB only, as the car itself switches between them); the 6WB layout, no copies
+enum { kCarAuto = 0, kCar6wa, kCar6wb, kCar6wbHud, kCarMini, kCarHudOnly };
 int g_car = kCarAuto;
 const char *carName() {
   return g_car == kCar6wa ? "BMW 6WA cluster" : g_car == kCar6wb ? "BMW 6WB cluster" : g_car == kCar6wbHud ? "BMW 6WB cluster + HUD"
-       : g_car == kCarMini ? "MINI" : "automatic";
+       : g_car == kCarMini ? "MINI" : g_car == kCarHudOnly ? "BMW 6WB, HUD only" : "automatic";
 }
 void readCar() {
   char w[12];
   readWord("hud_car", w, sizeof w);
   g_car = kCarAuto;
-  if (wordIs(w, "6wb_hud") || wordIs(w, "6wbhud"))
+  if (wordIs(w, "hud_only") || wordIs(w, "hudonly"))
+    g_car = kCarHudOnly;
+  else if (wordIs(w, "6wb_hud") || wordIs(w, "6wbhud"))
     g_car = kCar6wbHud;
   else if (wordIs(w, "6wb"))
     g_car = kCar6wb;
@@ -768,6 +779,15 @@ void readInst() {
     g_mirror = 1;
     if (g_log)
       g_log("CarPlayMenu: HUD: drawing on HUDTerminal 82/00, copies to 82/02 (car type BMW 6WB cluster + HUD)");
+    return;
+  }
+  if (ni < 0 && g_car == kCarHudOnly) {
+    g_inst = 2;
+    g_instFixed = 1;
+    g_mirrorFixed = 1;
+    g_mirror = 0;
+    if (g_log)
+      g_log("CarPlayMenu: HUD: drawing on HUDTerminal 82/02 only, no copies (car type BMW 6WB, HUD only)");
     return;
   }
   if (ni < 0 && g_car == kCar6wb) {
@@ -1817,6 +1837,8 @@ void logMap(const char *head, const hudh::Map &m, const char *why) {
   if (g_log)
     g_log(t);
 }
+bool g_textFixed;    // hud_text_handles decided the texts
+bool g_textsLearnt;  // learnTexts took the navigation's texts in this session
 // hud_text_handles (ghackt, issue #9): "<street> <distance> <unit>" (decimal or 0x hex; 0 = that text not drawn) for a cluster whose
 // texts the set-up did not give (the F25 X3: 0x0c 0x12 0x0f, verified by its owner)
 // On a 6WB every guidance instance is 0x17 or above: handles below that are a 6WA cluster's (issue #10, 1.2.11: a BMW F36 with a 6WB
@@ -1833,8 +1855,92 @@ void textOverride() {
     hStreet = (u16)th[0];
     hDist = (u16)th[1];
     hUnit = (u16)th[2];
+    g_textFixed = true;
     logf1("CarPlayMenu: HUD: texts on street %u, distance %u, unit %u (switch hud_text_handles)", hStreet, hDist, hUnit);
+  } else if (!g_mapKnown && !g_6wb && readNums("hud_texts_seen", th, 3) == 3 && th[0] && th[1] && th[2] && th[0] < 0x100 &&
+             th[1] < 0x100 && th[2] < 0x100) {  // learnt from the navigation's texts in an earlier session (learnTexts)
+    hStreet = (u16)th[0];
+    hDist = (u16)th[1];
+    hUnit = (u16)th[2];  // (not g_textsLearnt: refused here too, they are learnt again)
+    logf1("CarPlayMenu: HUD: texts on street %u, distance %u, unit %u (learnt from the BMW navigation's texts, hud_texts_seen)",
+          hStreet, hDist, hUnit);
   }
+}
+// ---- the texts' handles from the BMW navigation's own text calls (1.5.0, issue #28) ----------------------------------------------
+// A HUD-only install starts with the CarPlay session, long after the navigation's set-up (200 / 22B), so a cluster whose texts are not
+// on the 6WA profile's 2 / 3 / 4 stays without street and distance. The BMW F06 (analog cluster, windscreen HUD, 82/00 only) refused
+// text 3 ("210 op 9: 00 03 06 01"); its owner found the navigation's texts from the HUD's answers to it while it guided ("seen
+// 0101>201f fkt 210 op d: 00 0c 00", then 00 10 00 and 00 0d 00): street, distance, unit, in that order whenever a maneuver changes,
+// the distance alone in between. So the answers to another client's SetText on the terminal drawn on are noted (textSeen); three
+// different handles answered within 500 ms are a maneuver's texts in the order street, distance, unit, taken (learnTexts) once the
+// middle one is also the one answered most, only while our own texts are refused (2 refusals) and the navigation uses exactly three
+// text handles. Never on a 6WB, over hud_text_handles or over a set-up's map. Kept in hud_texts_seen for the next sessions.
+u16 g_tsH[8];               // the navigation's text handles, first seen first
+u32 g_tsCnt[8], g_tsK;      // how often each was answered; how many (9: more than 8)
+u16 g_tsLast[3];            // the last three answers and when
+u32 g_tsLastMs[3], g_tsLastN;
+u16 g_tsOrder[3];           // the last burst: three different handles within 500 ms
+bool g_tsBurst, g_tsSaid;
+void textSeen(u16 h, u32 now) {
+  u32 i = 0;
+  while (i < g_tsK && i < 8 && g_tsH[i] != h)
+    i++;
+  if (i == g_tsK && g_tsK < 8) {
+    g_tsH[i] = h;
+    g_tsCnt[i] = 0;
+    g_tsK++;
+  } else if (i >= 8)
+    g_tsK = 9;
+  if (i < 8)
+    g_tsCnt[i]++;
+  for (int k = 0; k < 2; k++) {
+    g_tsLast[k] = g_tsLast[k + 1];
+    g_tsLastMs[k] = g_tsLastMs[k + 1];
+  }
+  g_tsLast[2] = h;
+  g_tsLastMs[2] = now;
+  if (++g_tsLastN >= 3 && g_tsLast[0] != g_tsLast[1] && g_tsLast[1] != g_tsLast[2] && g_tsLast[0] != g_tsLast[2] &&
+      g_tsLastMs[2] - g_tsLastMs[0] <= 500) {
+    for (int k = 0; k < 3; k++)
+      g_tsOrder[k] = g_tsLast[k];
+    g_tsBurst = true;
+  }
+}
+// true = the texts were moved to the navigation's (the worker draws again)
+bool learnTexts() {
+  if (g_textsLearnt || g_6wb || g_mapKnown || g_textFixed || g_textNo < 2 || !g_tsBurst || g_tsK != 3)
+    return false;
+  u32 best = 0;
+  for (u32 i = 1; i < 3; i++)
+    if (g_tsCnt[i] > g_tsCnt[best])
+      best = i;
+  bool clear = true;  // the distance is answered more often than either other text
+  for (u32 i = 0; i < 3; i++)
+    if (i != best && g_tsCnt[i] >= g_tsCnt[best])
+      clear = false;
+  if (!clear || g_tsH[best] != g_tsOrder[1]) {
+    if (!g_tsSaid) {
+      g_tsSaid = true;
+      logf1("CarPlayMenu: HUD: the navigation's texts on %u %u %u, the one updated most is not the middle one: not taken", g_tsOrder[0],
+            g_tsOrder[1], g_tsOrder[2]);
+    }
+    return false;
+  }
+  hStreet = g_tsOrder[0];
+  hDist = g_tsOrder[1];
+  hUnit = g_tsOrder[2];
+  g_textsLearnt = true;
+  char t[40];
+  int n = snprintf(t, sizeof t, "%u %u %u\n", (u32)hStreet, (u32)hDist, (u32)hUnit);
+  int fd = open(HUD_SWITCHES "hud_texts_seen", 0x301 /* O_WRONLY | O_CREAT | O_TRUNC */, 0644);
+  if (fd >= 0) {
+    long w = write(fd, t, (unsigned long)n);
+    (void)w;
+    close(fd);
+  }
+  logf1("CarPlayMenu: HUD: texts on street %u, distance %u, unit %u (learnt from the BMW navigation's texts; kept in hud_texts_seen)",
+        hStreet, hDist, hUnit);
+  return true;
 }
 bool g_measureDue = true;  // the picture buffer's size is to be asked (at start, and after the handles changed)
 void drawClear();
@@ -1959,7 +2065,7 @@ void detectLayout() {
       return;
     }
   }
-  if (fd < 0 && (g_car == kCar6wb || g_car == kCar6wbHud)) {  // the menu's car type (1.4.0)
+  if (fd < 0 && (g_car == kCar6wb || g_car == kCar6wbHud || g_car == kCarHudOnly)) {  // the menu's car type (1.4.0)
     use6wb("car type BMW 6WB cluster");
     return;
   }
@@ -1967,6 +2073,12 @@ void detectLayout() {
     if (g_log)
       g_log(g_car == kCarMini ? "CarPlayMenu: HUD: cluster layout 6WA (car type MINI)"
                               : "CarPlayMenu: HUD: cluster layout 6WA (car type BMW 6WA cluster)");
+    return;
+  }
+  // 1.5.0 (tangshijiao, issue #6, BMW F35 6WB: the size question answered for both 0x1F and 5, and its kept map was the 6WB's
+  // 0x17 0x1a 0x1b 0x1c 0x1f 0x20 0x35): a map from the navigation's set-up whose picture is 0x1F is a 6WB, whatever the sizes say
+  if (g_mapKnown && hBufA == 0x1f) {
+    use6wb("the set-up's picture is 0x1f");
     return;
   }
   askSizes();
@@ -2190,6 +2302,8 @@ void *worker(void *) {
       g_textRedo = 0;
       redrawSoon();
     }
+    if (learnTexts())  // the navigation's own text handles (1.5.0, issue #28)
+      redrawSoon();
     if (g_firstMs && nowMs() - g_firstMs > 3000) {  // the first picture's answers (1.3.2): whether the cluster takes our calls
       g_firstMs = 0;
       g_firstDone = true;

@@ -250,6 +250,10 @@ class InstallTest(Base):
         self.assertFalse((self.p['PLUGIN'] / 'libCarPlayMenu-hud.so').exists())
         self.assertFalse((self.p['PLUGIN'] / 'libcppinch.so').exists())                # no HMI-side hooks
         self.assertTrue((self.p['PLUGIN'] / 'hud_only').exists())
+        # 1.5.0 (issue #29): Restart to apply in the HUD-only menu (restart.sh), and the marker that lets its touchpad rows write
+        # Connectivity's carplay.ini copy (iDrive 6 only)
+        self.assertTrue((self.p['PLUGIN'] / 'restart.sh').exists())
+        self.assertEqual((self.p['SETTINGS'] / 'idrive6').read_text(), '1\n')
         # the route-guidance wrapper: a copy of the original mm-ipod, the wrapper script and the switch
         self.assertEqual((self.p['SETTINGS'] / 'bin' / 'mm-ipod').read_bytes(), elf(b'mm-ipod', etype=2))
         wrap = (self.p['SETTINGS'] / 'mm-ipod').read_text()
@@ -259,6 +263,12 @@ class InstallTest(Base):
         # boot hook added and the relink made mm-ipod a link to the wrapper
         self.assertEqual(self.hooked(), 1)
         self.assertTrue(self.p['MMIPOD'].is_symlink())
+
+    def test_install_hud_only_on_id5_has_no_idrive6_marker(self):
+        # the HUD-only menu's touchpad needs iDrive 6's own touchpad handling: on iDrive 5 the marker is not written
+        out = self.run_script('install', '--kind', 'id5', '--mode', 'hud')
+        self.assertIn('SUCCESS: install completed', out)
+        self.assertFalse((self.p['SETTINGS'] / 'idrive6').exists())
 
     def test_hud_update_leaves_no_empty_file_and_keeps_the_hud_settings(self):
         # CarPlay Advanced Installer app 1.6.4, 2026-11-19: a turn-by-turn update over 1.3.1 completed, then the app stopped copying
@@ -270,7 +280,8 @@ class InstallTest(Base):
         self.assertEqual((s / 'hud_guidance').read_text(), '1\n')
         (s / 'hud_guidance').write_bytes(b'')                          # as 1.3.2 left it
         kept = {'hud_fill': '1', 'hud_colour': '2\n', 'hud_debug': '1', 'debug_log': '1', 'hud_handles': '1 2 3 4 5 6\n',
-                'kombi_road_max': '16\n', 'kombi_road_ruler': '1'}                    # 1.3.5: the KOMBI street's width too
+                'kombi_road_max': '16\n', 'kombi_road_ruler': '1',                    # 1.3.5: the KOMBI street's width too
+                'remap_touchpad': '1', 'touchpad_mm': '175', 'hud_texts_seen': '12 16 13\n'}   # 1.5.0: iDrive 6 touchpad, #28
         for n, v in kept.items():
             (s / n).write_text(v)
         (s / 'fullscreen').write_text('1')                              # a full install's switch: not part of a turn-by-turn one
@@ -903,6 +914,7 @@ class FromComputerTest(Base):
 
     def test_hud_install_offers_the_restart(self):
         out = self.computer('install', '--hud')
+        self.assertIn('Install mode: hud (chosen)\n', out)                             # issue #27: was "hud (chosen)hud"
         self.assertIn('A restart of the head unit is needed', out)
         self.assertIn('for the HUD-only', out)
         self.assertIn('sh carplay-advanced.sh restart', out)                           # no terminal: how to restart later
@@ -915,7 +927,7 @@ class FromComputerTest(Base):
         self.p['HMI_BIN'].write_bytes(elf(b'iDrive 6 HMI ' + sig + b' rest', etype=2))
         out = self.computer('install')
         self.assertIn('Head unit: iDrive 6, NBTevo_ID5_2211_Release ID5_2211-490-2222A Build 13', out)
-        self.assertIn('Install mode: hud', out)
+        self.assertIn('Install mode: hud (recommended for this HMI; --full / --hud to change)', out)
         self.assertIn('reported with the turn-by-turn directions (BMW F30 (2016), iDrive 6, MOST HUDTerminal, issue #11)', out)
         self.assertNotIn('not in the supported list', out)
         self.assertNotIn('https://github.com/', out)
@@ -935,9 +947,11 @@ class FromComputerTest(Base):
         self.assertIn('mm-ipod sha256: %s' % sha(elf(b'mm-ipod', etype=2)), body)
 
     def test_hud_reported_ignores_the_padding(self):
-        res = subprocess.run([self.SHELL, '-c', 'eval "$(sed -n "/^hud_reports() {/,/^}/p;/^hud_reported() {/,/^}/p" "$1")"; '
+        # the sed script goes in as an argument: macOS's sh (bash) brace-expands "{/,/^}" inside the -c string
+        res = subprocess.run([self.SHELL, '-c', 'eval "$(sed -n "$2" "$1")"; '
                               'hud_reported "NBTevo_ID5_2211_Release ID5_2211-490-2222A Build 13"; '
-                              'hud_reported "NBTevo_ID5_2211_Release ID5_2211-490-2222A Build 1"; echo end', 'sh', str(self.script)],
+                              'hud_reported "NBTevo_ID5_2211_Release ID5_2211-490-2222A Build 1"; echo end', 'sh', str(self.script),
+                              '/^hud_reports() {/,/^}/p;/^hud_reported() {/,/^}/p'],
                              capture_output=True, text=True, check=True)
         self.assertEqual(res.stdout, 'BMW F30 (2016), iDrive 6, MOST HUDTerminal, issue #11\nend\n')
 
