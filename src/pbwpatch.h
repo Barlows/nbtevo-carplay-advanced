@@ -245,6 +245,27 @@ inline bool hasFullscreen006(const u8 *b, u32 n) {
   return stateRange(b, n, kState006, sizeof kState006, s, e) && findOnce(b + s, e - s, kSlot006, sizeof kSlot006);
 }
 
+// HMI ID5_1903-490-1837J Build 41 (issue #10, read from the car's backup): the names are strings (as in 1703), but LT_State_CarPlay is
+// 006's: the slot is "vec3(IsCarPlayFullscreen ? screenW : smallScreenW, defaultD, eParam_WidgetHeight)" and the side panel's
+// eParam_Visible has "!IsCarPlayFullscreen". As on 006 the flag the plugin forces on is all it takes; this only checks the slot.
+// clang-format off
+static const u8 kSlotNamed[] = {
+  0x08,0x15,0x10,0x02,0x10,0x02,0x10,0x02,                                      // vec3(float, float, float)
+  0x1a,0x50,0x12,0x4e,0x2a,0x4c,0x08,0x12,0x10,0x0b,0x10,0x02,0x10,0x02,           //   select(bool, float, float)
+  0x1a,0x1b,0x0a,0x15,0x12,0x13,'I','s','C','a','r','P','l','a','y','F','u','l','l','s','c','r','e','e','n',0x12,0x02,0x20,0x00,
+  0x1a,0x0f,0x0a,0x09,0x12,0x07,'s','c','r','e','e','n','W',0x12,0x02,0x20,0x04,
+  0x1a,0x14,0x0a,0x0e,0x12,0x0c,'s','m','a','l','l','S','c','r','e','e','n','W',0x12,0x02,0x20,0x04,
+  0x1a,0x10,0x0a,0x0a,0x12,0x08,'d','e','f','a','u','l','t','D',0x12,0x02,0x20,0x04,
+  0x1a,0x1b,0x0a,0x15,0x12,0x13,'e','P','a','r','a','m','_','W','i','d','g','e','t','H','e','i','g','h','t',0x12,0x02,0x20,0x01 };
+// clang-format on
+inline bool hasFullscreenNamed(const u8 *b, u32 n) {
+  // clang-format off
+  static const u8 hdr[] = { 0x0a,0x12,0x12,0x10,'L','T','_','S','t','a','t','e','_','C','a','r','P','l','a','y' };   // LT_State_CarPlay
+  // clang-format on
+  u32 s, e;
+  return stateRange(b, n, hdr, sizeof hdr, s, e) && findOnce(b + s, e - s, kSlotNamed, sizeof kSlotNamed);
+}
+
 // HMI ID5_1703-490 Build 139: names in strings, no IsCarPlayFullscreen. The slot is vec3(smallScreenW, defaultD,
 // eParam_WidgetHeight) at x 0; its width becomes the constant screenW (1440: the whole screen; the 972 small screen keeps its
 // width). The side panel is moved off the screen as on the MINI (kPanel1703: x smallScreenW -> 2000). Both places must be found

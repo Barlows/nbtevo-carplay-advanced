@@ -39,6 +39,7 @@ int main(int argc, char **argv) {  // mode in out
   else if (!strcmp(k, "bmw1703")) m = pbw::patchCommon1703(b, n, o);
   else if (!strcmp(k, "bmw1607")) m = pbw::patchCommon1607(b, n, o);
   else if (!strcmp(k, "bmw006")) return pbw::hasFullscreen006(b, n) ? 0 : 3;
+  else if (!strcmp(k, "bmwnamed")) return pbw::hasFullscreenNamed(b, n) ? 0 : 3;
   else if (!strcmp(k, "ini")) m = ini::patch(b, n, o, true, false);
   else if (!strcmp(k, "inibmw")) m = ini::patch(b, n, o, true, false, true);
   else if (!strcmp(k, "conn")) m = ini::patchConn(b, n, o, true, false, 0, false, 0, &w);
@@ -58,6 +59,7 @@ KNOWN = {
     'mini1703': ('e8263cac770e957befea2b3299f01d6f07a5d6c8025e2d53e3f428300037dd9a',
                  '16ec36d9f666ce1956c43a3a4347780bd1711eff5c77fc00092a7c492f1f2bf0'),
     'bmw006': ('e7d86ccb3fa4b72ac190a3d87546807f237cc0e45550de2aeeea2945e5a87250', None),
+    'bmwnamed': ('e860277a07c824355d31b7305c0be953994402372eab69819758458091383656', None),   # 1903-490 Build 41 (issue #10)
     'bmw1703': ('ba7989d773baaa87941e752a94c1d770b68a524cdb8ba0a4b3761fc4ea9cc196',
                 'b9ff4218ba4752286a39bba7e405e21fc1b3b91412c60cdb546fb64d9c487b29'),
     'bmw1607': ('ee50dd548e2e6b4fc2bd59a77863512ca4e76d4103c42298a753908f38372558',
@@ -208,7 +210,7 @@ class Layout(unittest.TestCase):
         r = subprocess.run([str(self.exe), mode, str(src), str(out)], capture_output=True)
         self.assertIn(r.returncode, (0, 3), r.stderr)
         self.last_stdout = r.stdout.decode().strip()
-        if mode == 'bmw006':
+        if mode in ('bmw006', 'bmwnamed'):
             return r.returncode == 0
         return out.read_bytes() if r.returncode == 0 else None
 
@@ -260,6 +262,23 @@ class Layout(unittest.TestCase):
         self.assertTrue(self.run_h('bmw006', other + good))
         self.assertFalse(self.run_h('bmw006', other))                       # the slot, but not in LT_State_CarPlay
         self.assertFalse(self.run_h('bmw006', good.replace(ix(4631, 4), ix(4632, 4))))
+
+    def test_bmw_named_synthetic(self):
+        """1903-490 Build 41 (issue #10): string names as in 1703, the slot keyed on IsCarPlayFullscreen as in 006."""
+        def carplay(slot_w):
+            slot = widget('Table', vec3(slot_w, ref('defaultD', 4), ref('eParam_WidgetHeight', 1)), vec3(lit(0), lit(0), lit(0)))
+            return state('LT_State_CarPlay', ld(4, ld(1, ld(2, b'spec') + ld(2, slot))))
+        sel = ld(2, ld(5, vi(1, 18) + vi(2, 11) + vi(2, 2) + vi(2, 2) + ld(3, ref('IsCarPlayFullscreen', 0)) +
+                       ld(3, ref('screenW', 4)) + ld(3, ref('smallScreenW', 4))))
+        good = carplay(sel)
+        self.assertTrue(self.run_h('bmwnamed', other_state_1703() + good))
+        self.assertFalse(self.run_h('bmwnamed', other_state_1703()))                     # no CarPlay state
+        self.assertFalse(self.run_h('bmwnamed', good * 2))                               # two CarPlay states
+        self.assertFalse(self.run_h('bmwnamed', bmw_carplay_1703()))                     # 1703's fixed slot
+        self.assertFalse(self.run_h('bmwnamed', good.replace(b'screenW\x12', b'screenX\x12')))
+        for mode in ('bmw1703', 'mini1703', 'mini006'):
+            self.assertIsNone(self.run_h(mode, good), mode)                              # nothing to write there
+        self.assertFalse(self.run_h('bmw006', good))
 
     def test_ini_synthetic(self):
         sec = lambda o, w, h, mm: ('Option: %s\n###\n[Screen]\nWidth=%d\nHeight=%d\nPhysicalWidth=%d\nPhysicalHeight=78\n'
@@ -369,6 +388,29 @@ class Layout(unittest.TestCase):
         for mode in ('mini006', 'mini1703'):
             self.assertIsNone(self.run_h(mode, src), mode)
         self.assertFalse(self.run_h('bmw006', src))
+
+    def test_real_bmw1607(self):
+        """<CPA_LAYOUTS>/1607/.../ro/common/widget/generated/Spec_State_Merged.pbw (BMW F20, issue #8): checked in that car."""
+        src = self.find('1607', 'ro/common/widget/generated/Spec_State_Merged.pbw')
+        out = self.run_h('bmw1607', src)
+        self.assertEqual(len(out), len(src) + 1)
+        decodes_fully(self, out)
+        a, b = parse(src), parse(out)
+        self.assertEqual(sum(1 for x, y in zip(a, b) if x != y), 1)
+        if hashlib.sha256(src).hexdigest().startswith('ee50dd54'):         # the car's file (202,554 bytes) -> its copy in the car
+            self.assertTrue(hashlib.sha256(out).hexdigest().startswith('62ba4c59'))
+        self.assertIsNone(self.run_h('bmw1607', out))
+        for mode in ('bmw1703', 'mini006', 'mini1703'):
+            self.assertIsNone(self.run_h(mode, src), mode)
+
+    def test_real_bmw1903(self):
+        """<CPA_LAYOUTS>/1903/.../ro/common/widget/generated/Spec_State_Merged.pbw: the common layout of 1903-490 Build 41."""
+        src = self.find('1903', 'ro/common/widget/generated/Spec_State_Merged.pbw')
+        self.assertTrue(self.run_h('bmwnamed', src))
+        self.check_known('bmwnamed', src, None)
+        self.assertFalse(self.run_h('bmw006', src))
+        for mode in ('bmw1703', 'mini006', 'mini1703'):
+            self.assertIsNone(self.run_h(mode, src), mode)
 
     def test_real_carplay_ini(self):
         src = self.find('006_017_006', 'opt/conn/data/carplay/carplay.ini').decode()
