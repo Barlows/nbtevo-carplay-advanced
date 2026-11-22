@@ -733,6 +733,14 @@ static void on_rg(u32 mid, const u8 *p, u32 n) {
   st_unlock();
   kick();
 }
+/* The log line's length after one more snprintf into b[cap]: at most cap - 1. snprintf returns the length it wanted, not the one it
+   wrote, so a long street name or maneuver description took k past the buffer, and the next snprintf(b + k, sizeof b - k, ...) wrote
+   past its end on mm-ipod's stack (1.5.0; there since 1.0, on every maneuver with a long text, debug_log or not; the computer's
+   link test hung on it). */
+static int addk(int k, int r, int cap) {
+  k += r < 0 ? 0 : r;
+  return k >= cap ? cap - 1 : k;
+}
 static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
   char b[600];
   int k = snprintf(b, sizeof b, "RG 0x%04X", mid);
@@ -750,11 +758,11 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
         str = 0;
     if (k < 520) {
       if (str)
-        k += snprintf(b + k, sizeof b - k, " %u=\"%s\"", id, (const char *)d);
+        k = addk(k, snprintf(b + k, sizeof b - k, " %u=\"%s\"", id, (const char *)d), sizeof b);
       else {
-        k += snprintf(b + k, sizeof b - k, " %u=", id);
+        k = addk(k, snprintf(b + k, sizeof b - k, " %u=", id), sizeof b);
         for (u32 q = 0; q < dn && q < 12 && k < 560; q++)
-          k += snprintf(b + k, sizeof b - k, "%02x", d[q]);
+          k = addk(k, snprintf(b + k, sizeof b - k, "%02x", d[q]), sizeof b);
       }
     }
     if (mid == 0x5201) {
@@ -877,8 +885,8 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
     }
     exit_fallback(M);
     if (M->angle_src && k < 560)
-      k += snprintf(b + k, sizeof b - k, " (exit angle %d from the %s)", (int)M->exit_angle,
-                    M->angle_src == 1 ? "description" : "exit number");
+      k = addk(k, snprintf(b + k, sizeof b - k, " (exit angle %d from the %s)", (int)M->exit_angle,
+                           M->angle_src == 1 ? "description" : "exit number"), sizeof b);
   }
   snprintf(b + k, sizeof b - k, "\n");
   if (rg_debug_log())
