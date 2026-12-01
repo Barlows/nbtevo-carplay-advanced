@@ -48,8 +48,9 @@ def main():
     cpp = (ROOT / 'src' / 'cpm.cpp').read_text()
     opt = [(int(a), int(m), f) for f, a, m in re.findall(r'\{ "(\w+)", (\d+), (\d+), "[^"]*", false \}', cpp)]
     sens = [(int(a), int(m)) for a, m in re.findall(r'\{ (\d+), (\d+), \d+, "\w+"(?:, 0)? \}', cpp)]  # kSens, kColours
-    restart = int(re.search(r'kActRestart = (\d+)', cpp).group(1))
-    handled = {a for a, _, _ in opt} | {a for a, _ in sens} | {restart}
+    sens += [(int(a), int(m)) for a, m in re.findall(r'\{ (\d+), (\d+), "\w+", "[^"]*" \}', cpp)]  # kCars (hud_car words)
+    commands = {int(a) for a in re.findall(r'kAct\w* = (\d+)', cpp)}  # command buttons: kActRestart, kActRestartCarPlay, ...
+    handled = {a for a, _, _ in opt} | {a for a, _ in sens} | commands
     set_models = {m for _, m, _ in opt} | {m for _, m in sens}
 
     def text_of(model_id):
