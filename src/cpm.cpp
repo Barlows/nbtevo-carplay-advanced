@@ -119,6 +119,7 @@ public:
             const Bundle &params, const Bundle &config);              // _ZN3bmw9PluginAppC1E...
   void addHandler(unsigned actionId, const ActionDelegate &handler);  // _ZN3bmw9PluginApp10addHandlerEjRK...
   void updateModel(unsigned modelId, bool value);                     // _ZN3bmw9PluginApp11updateModelEjb
+  void triggerEvent(unsigned eventId);                                // _ZN3bmw9PluginApp12triggerEventEj
   bool onInit();                                                      // _ZN3bmw9PluginApp6onInitEv (base)
   unsigned char m_storage[0x200];
 };
@@ -2030,13 +2031,19 @@ bool onRestart(void *, const bmw::Parcel &) {
 // SIGKILL) and Connectivity starts a fresh session, which reads the HUD-only install's switches again. Never Connectivity. In a
 // thread of its own, one at a time; every step in /dev/shmem/carplaymenu.log ("Restart CarPlay: ..."). The head unit itself is
 // restarted by "Restart to apply" (full menu, restart.sh).
+// Before the restart the HMI is sent to the home screen (focusEvent 152 -> raIntModel 151, modelType NativeStateID,
+// value 3): CarPlay opens as a popup over whatever page has the focus, and if that was this menu, leaving the
+// reversing camera showed the menu instead of CarPlay (issue #51: the camera closes CarPlay and the HMI goes back to the page under it).
 const unsigned kActRestartCarPlay = 144;
+const unsigned kEvtToHome = 152;
 bool onRestartCarPlay(void *, const bmw::Parcel &) {
   logLine("CarPlayMenu: Restart CarPlay");
   if (__atomic_exchange_n(&cpr::g_busy, 1, __ATOMIC_ACQ_REL)) {
     logLine("CarPlayMenu: Restart CarPlay: already restarting");
     return true;
   }
+  g_app->triggerEvent(kEvtToHome);
+  logLine("CarPlayMenu: Restart CarPlay: to the home screen");
   cpr::g_log = logLine;
   int t;
   if (pthread_create(&t, 0, cpr::restartThread, 0) != 0) {

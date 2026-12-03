@@ -29,7 +29,8 @@ iDrive 6 has natively, and a bit more:
   - **Rotation as zoom**: turning the knob zooms the map (Apple Maps; Google Maps ignores it).
 - **CarPlay directions in HUD**, **HUD effects** and **Car and HUD type** (below).
 - **Restart CarPlay**: ends the running CarPlay session so that a fresh one starts (the HUD settings apply without a reboot; Android
-  Auto and the rest of the head unit are not touched).
+  Auto and the rest of the head unit are not touched). It goes to the home screen first, so CarPlay comes back over the home
+  screen, not over this menu (1.5.1, #51).
 - **Restart to apply**: most switches take effect after a restart of the head unit; this does it from the menu.
 - A **safe mode**: after three failed boots in a row with the plugin, nothing is applied until you choose Restart to apply; three more
   disable the plugin.

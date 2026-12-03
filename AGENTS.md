@@ -178,7 +178,7 @@ boot.sh (from /bin/start_screen.sh): path-manager links for the layout, carplay.
 | ... > HUD debug log | 108 / 109 | `hud_debug` | within 5 s (`hud.h` checks the file; the HUD-only menu's lines go to `/var/iap/rghook.log`): a summary line (layout, host, calls), then the next 600 HUDTerminal messages |
 | ... > Effect colour > (93) Orange / Grey / White | 96-98 / 99-101 | `hud_colour` = 5 / 3 / 4 (no file: 5, Orange) | after restart |
 | Car and HUD type > (121) Automatic / BMW 6WA / BMW 6WB / BMW 6WB + HUD / BMW 6WB, HUD only / MINI | 124-127, 147, 128 / 129-132, 148, 133 | `hud_car` = `auto` / `6wa` / `6wb` / `6wb_hud` / `hud_only` / `mini` | after restart (HUD-only: the next CarPlay session) |
-| Restart CarPlay (20, right under Car and HUD type) | 144 / 145 | - | at once: mm-ipod stopped (cprestart.h), Connectivity's next session reads the switches |
+| Restart CarPlay (20, right under Car and HUD type) | 144 / 145 | - | at once: back to the home screen (event 152, issue #51), mm-ipod stopped (cprestart.h), Connectivity's next session reads the switches |
 | iDrive control > (41) Enable knob tilts | 6 / 17 | `remap_knob` | after restart |
 | ... > Touchpad > (44) Enable touchpad | 7 / 18 | `remap_touchpad` | after restart (HUD-only menu, iDrive 6 only: `carplaymenu/carplay-conn.ini` with `[TouchPadInput]`, 1.5.0) |
 | ... > Touchpad > Tap touchpad as click | 46 / 47 | `tap_click` | at once (hook installed) |
@@ -581,7 +581,14 @@ double buffers. The HUD shows what the cluster's guidance shows. `hud.h` does th
     *Restart CarPlay* (1.4.3; button, action 144, model 145, text 32; 1.4.1 / 1.4.2 *Restart head unit*, a reboot): in the main
     menu (state 20) right under *Car and HUD type >* (1.4.4), in both menus. (A build of 1.4.3 had it as a Media/Radio row of its own, a
     second `<pluginApp>` laid out like NBT-AAD's "Open Android Auto": in the car it landed under NBT-AAD's "Open Android Auto" and
-    did not restart anything. One Media/Radio entry only; `test_restart_carplay_row` checks it.) `onRestartCarPlay` starts
+    did not restart anything. One Media/Radio entry only; `test_restart_carplay_row` checks it.) First `onRestartCarPlay` sends the
+    HMI to the home screen: `triggerEvent(152)`, the XML's `<focusEvent id="152" targetModel="151"/>` with
+    `<raIntModel id="151" modelType="NativeStateID" value="3"/>` (CFocusEvent::perform requests native state 3, the home screen;
+    in the 006 / 1703 / 2211 HMIs). CarPlay opens as a popup over the page that has the focus; when that was this menu, the reversing
+    camera closed CarPlay and leaving reverse showed the menu (issue #51, reproduced in IDEmu's iDrive 6). Side effect: the menu stays
+    in the HMI's history under the home screen, so BACK there opens it once more
+    (the MENU key leaves the same BACK history). build.sh keeps events and their models in the
+    HUD-only XML; `check_menu.py` checks that every event's model exists and that cpm.cpp fires it (`kEvt...`). Then it starts
     `cpr::restartThread` (src/cprestart.h; one at a time, detached): NBT-AAD's process restart (nbt-aad's `nbt::mmr::Launcher::stop`
     / `findProcess` / `exePath` / `exePathIs*`, read from its binary: /proc scanned, d_name at dirent +20, pid 1 skipped; the path
     from `/proc/<pid>/exefile`, else from `/proc/<pid>/as` with devctl `DCMD_PROC_MAPDEBUG_BASE` 0x40100803, 1040 bytes, the path

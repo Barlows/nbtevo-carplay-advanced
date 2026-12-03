@@ -139,8 +139,11 @@
     <textIdModel id="145" textId="32">
       <synonyms />
     </textIdModel>
+    <raIntModel id="151" modelType="NativeStateID" value="3" />
   </models>
-  <events />
+  <events>
+    <focusEvent id="152" targetModel="151" />
+  </events>
   <hmiStates>
     <hmiState id="20" text="CarPlay Advanced Settings" textModel="10">
       <components>
