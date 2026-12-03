@@ -71,6 +71,9 @@ for st in states:
     used.add(int(st.get('textModel')))
     for c in st.find('components'):
         used |= {int(c.get(k)) for k in ('action', 'model', 'textModel') if c.get(k)}
+# events stay (152: to the home screen before "Restart CarPlay", issue #51), and so do their target models
+for e in app.find('events'):
+    used.add(int(e.get('targetModel')))
 acts = app.find('actions')
 for a in list(acts):
     if a.tag != 'combinedAction' and int(a.get('id')) not in used:
