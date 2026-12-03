@@ -263,7 +263,7 @@ u16 rd16(const u8 *p) {
 
 // Our calls come back to every subscriber with the head unit's node address as the source (0x2000, not our client's): a call
 // equal (function and payload) to one of the last ones we sent is ours, not the BMW navigation (like NBT-AAD's RecentCalls).
-// 256 of them (1.3.2; 32 before): a 6WB picture sends every polygon twice (filled and outline), and copies to 82/02 double that,
+// 256 of them (1.3.2; 32 before): a 6WB picture sent every polygon twice (filled and outline; since 1.5.2 only with hud_outline), and copies to 82/02 double that,
 // so one picture can be more than 32 calls, and a late echo of its first ones looked like another client drawing.
 const u32 kRecent = 256;
 struct Recent {
@@ -634,7 +634,13 @@ u8 g_fillDim = 3;  // the context tone: grey (F54; 0x0A, the first choice, is tr
 //   hud_colour   the effect colour index (menu "HUD effects > Effect colour"); else the second number of hud_fill; else 5.
 // hud_fill and hud_blink are menu options since 2026-11-13 ("HUD effects").
 // Colour indexes are the cluster's palette (F54 at night: 4 white = the route, 3 grey = the context tone, 5 orange; 10 = 0x0A transparent).
+// What every index looks like per cluster and HUD, day and night: docs/HUD_COLOURS.md (tools/hud_colours.py).
 bool g_concave, g_fillOn, g_blinkOn;
+// hud_outline (test switch, 1.5.2): on a 6WB every polygon also goes as a closed outline with line width 6, as up to 1.5.1. Off by
+// default since issue #54: each polygon got its own light grey rim (a kind-2 polygon is fixed grey 9C9C9C on a 6WB), so pictures of
+// several polygons (curves, U-turns, forks, roundabouts, the ferry) and every fill level of "Fill toward the turn" showed grey bands. The F34 6WB of #54 draws the
+// filled polygons alone. The switch is there for a 6WB whose picture stays empty without the outlines.
+bool g_outline;
 u32 g_fxCap = 300;
 u8 g_fxColour = 5;  // orange (F54), as the BMW navigation uses
 // a switch file: present -> true; up to two numbers in it go to a and b
@@ -828,14 +834,22 @@ void chooseBox() {
   g_concave = !readSwitch("hud_convex", 0, 0);
   g_fillOn = readSwitch("hud_fill", &cap, &col);
   g_blinkOn = readSwitch("hud_blink", 0, 0);  // the menu writes "1": no colour in it
+  g_outline = readSwitch("hud_outline", 0, 0);
   readSwitch("hud_colour", &col, 0);
   if (cap >= 50 && cap <= 5000)
     g_fxCap = cap;
+  if (col == 4) {  // White before 1.5.2: the route's own index, it never showed; the menu's Black took its place
+    col = 9;
+    if (g_log)
+      g_log("CarPlayMenu: HUD: effect colour 4 (White) is the route's colour: 9 (Black) instead");
+  }
   if (col < 20)
     g_fxColour = (u8)col;
   if (readNums("hud_colour_day", &day, 1) == 1 && day < 20)
     g_fxDay = (int)day;
   logf1("CarPlayMenu: HUD: test switches concave %u fill %u blink %u", g_concave, g_fillOn, g_blinkOn);
+  if (g_outline && g_log)
+    g_log("CarPlayMenu: HUD: 6WB polygons with outlines (switch hud_outline)");
   if (g_fillOn || g_blinkOn)
     logf1("CarPlayMenu: HUD: effect cap %u m, colour %u, by day %d", g_fxCap, g_fxColour, (u32)g_fxDay);
   // MINI or not: the coded brand first, as the menu decides its layout (brandMini in cpm.cpp; 02 = MINI, 00 BMW .. 05). Many BMW
@@ -1063,14 +1077,27 @@ u16 mirrorHost() {
   int sl = slotOf(g_inst);
   return g_mirror && sl >= 0 ? g_hostOf[1 - sl] : 0;
 }
+// 1.5.2: a 6WB's HUD (terminal 82/02) at night, or while the HMI has not said: fill colour 11 (the 6WB effect orange, see
+// fxColour) is the route's own orange FC5C00 in the HUD's night tables; 6 is dark orange C43800 (table 0) or white (tables 1, 2)
+// there. d is the call's data, inst the terminal it goes to; the colour byte is changed in d.
+void hudFill(u16 fkt, u8 *d, u32 n, u8 inst) {
+  if (g_6wb && inst == 2 && g_night != 0 && fkt == kSetFillColor && n == 3 && d[2] == 11)
+    d[2] = 6;
+}
 // Every drawing call goes to the terminal drawn on and, while g_mirror, to the other one with its handles: all of them start with a
 // handle, SwitchVisibility (20E) with two. Not the size question (C04): its answer steers this terminal only. primary: only here.
 bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = 0) {
   if (!g_registered || !g_host)
     return false;
-  dbgOut(fkt, d, n);
-  noteSent(fkt, d, n);
-  bool ok = send(g_host, kFBlock, g_inst, fkt, kOpStartResultAck, d, n, tx);
+  u8 c3[3];
+  if (n == 3) {  // a colour for the 6WB's HUD (hudFill)
+    memcpy(c3, d, 3);
+    hudFill(fkt, c3, 3, g_inst);
+  }
+  const u8 *dp = n == 3 ? c3 : d;
+  dbgOut(fkt, dp, n);
+  noteSent(fkt, dp, n);
+  bool ok = send(g_host, kFBlock, g_inst, fkt, kOpStartResultAck, dp, n, tx);
   u16 mh = primary || fkt == 0xC04 ? 0 : mirrorHost();
   if (mh && n >= 2 && n <= 300) {
     static u8 m[300];
@@ -1086,9 +1113,11 @@ bool call(u16 fkt, const u8 *d, u32 n, bool primary = false, u32 tx = 0) {
     u16 h0 = (u16)(d[0] << 8 | d[1]);
     if (fkt == kAddPolygonFkt && g_6wb && n >= 6 && (h0 == hBufA || h0 == hBufB))
       box2Points(m, n);
+    u8 mi = instOf(1 - slotOf(g_inst));
+    hudFill(fkt, m, n, mi);
     noteSent(fkt, m, n);
     usleep(5000);
-    send(mh, kFBlock, instOf(1 - slotOf(g_inst)), fkt, kOpStartResultAck, m, n);
+    send(mh, kFBlock, mi, fkt, kOpStartResultAck, m, n);
   }
   usleep(20000);  // like the navigation: one call at a time, no bursts
   return ok;
@@ -1380,10 +1409,10 @@ bool polygon(u16 h, u16 idx, const Pt *p, u32 k, bool whole = false) {
     be16(d + 6 + 4 * i, (u16)q[i].x);
     be16(d + 8 + 4 * i, (u16)q[i].y);
   }
-  if (!g_6wb || k + 1 > kPolyPts)
+  if (!g_6wb || !g_outline || k + 1 > kPolyPts)
     return call(kAddPolygon, d, 6 + 4 * k);
-  // 6WB: the navigation set its plane up itself (fill mode, line colour) and its own look is outlines; JayJay saw polylines
-  // (type 2, line width 6) there. So the polygon goes as filled and again as a closed outline (item idx + 0x100).
+  // 6WB with hud_outline: the navigation set its plane up itself (fill mode, line colour) and its own look is outlines; JayJay saw
+  // polylines (type 2, line width 6) there. So the polygon goes as filled and again as a closed outline (item idx + 0x100).
   call(kAddPolygon, d, 6 + 4 * k);
   be16(d + 2, (u16)(idx + 0x100));
   d[4] = 2;
@@ -1620,9 +1649,13 @@ char g_lastRoad[96], g_lastNum[9], g_lastUnit[8];
 u16 otherBuf(u16 b) {
   return b == hBufA ? hBufB : hBufA;
 }
-// the effect colour: hud_colour_day's while the HMI says day, else the effect colour
+// the effect colour: hud_colour_day's while the HMI says day, else the effect colour. On a 6WB, Orange (5) is sent as 11: the 6WB's
+// night tables give 5 the route's orange or a shade darker, and table 1 gives it light grey by day; 11 is orange FC4400 by day and
+// dark orange C43800 at night on all three cluster tables (docs/HUD_COLOURS.md, issue #54). The 6WB's HUD draws 11 in the route's
+// own orange at night: call() sends 6 there instead (hudFill).
 u8 fxColour() {
-  return g_night == 0 && g_fxDay >= 0 ? (u8)g_fxDay : g_fxColour;
+  u8 c = g_night == 0 && g_fxDay >= 0 ? (u8)g_fxDay : g_fxColour;
+  return g_6wb && c == 5 ? 11 : c;
 }
 u8 toneColour(u32 t) {
   return t == 2 ? fxColour() : t == 1 ? g_fillDim : (u8)kFill;
@@ -1642,7 +1675,7 @@ void drawPicture(u16 buf, const Guide &g, u32 level, bool high) {
     applyFill(s, level);
   addLanes(s, g.lanes, g.nl, g.side == 1);  // the iPhone's lanes under the arrow, while it shows them
   callH(kRemoveAll, buf);
-  callHB(kSetLineWidth, buf, g_6wb ? 6 : 0);  // 6WB: the outlines (polygon); JayJay: 6 looks right, 0x16 far too thick
+  callHB(kSetLineWidth, buf, g_6wb && g_outline ? 6 : 0);  // 6WB hud_outline: the outlines (polygon); JayJay: 6 looks right, 0x16 far too thick
   callHB(kSetFillColor, buf, kFill);          // as the BMW navigation does
   u32 tone = 0;
   if (g_concave) {  // whole polygons (always, unless the test switch hud_convex)

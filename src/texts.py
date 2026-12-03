@@ -16,7 +16,7 @@ TEXTS = {
     21: 'Effect colour',
     22: 'Orange',
     23: 'Grey',
-    24: 'White',
+    24: 'Black',
     25: 'HUD debug log',
     26: 'Car and HUD type',
     27: 'Automatic',

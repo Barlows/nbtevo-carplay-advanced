@@ -9,7 +9,9 @@ fake cluster answering the calls:
     sender does;
   * the BMW navigation counts as drawing only after a burst of 4 picture calls in 3 s (nbt-android-auto: single stray calls made
     its sender yield wrongly); while it waits, any drawing call keeps the wait;
-  * our own calls, coming back with the head unit's address, are recognised among the last 256 (a 6WB picture is more than 32)."""
+  * our own calls, coming back with the head unit's address, are recognised among the last 256 (a 6WB picture is more than 32);
+  * 1.5.2 (issue #54): on a 6WB the polygons go filled only, line width 0; the outlines of up to 1.5.1 only with hud_outline;
+    the effect colour Orange (5) is sent as 11 on a 6WB (6 to its HUD at night), and an old White (4) setting counts as Black (9)."""
 import shutil
 import subprocess
 import tempfile
@@ -131,6 +133,8 @@ int main() {
     else if (!strcmp(cmd, "askm")) askMirrorSize();
     else if (!strcmp(cmd, "readbox2")) readBox2();
     else if (!strcmp(cmd, "switches")) chooseBox();
+    else if (!strcmp(cmd, "fx")) { g_night = (int)a - 1; printf("FX %u NIGHT %d DRAWN %u\n", g_fxColour, g_night, fxColour()); }  // fx 0/1/2: night -1/0/1
+    else if (!strcmp(cmd, "hf")) { unsigned char d[3] = { 0, 0x35, 11 }; hudFill(kSetFillColor, d, 3, (u8)a); printf("HF %u NIGHT %d SENT %u\n", a, g_night, d[2]); }  // fill 11 to terminal a
     else if (!strcmp(cmd, "guide")) { Guide g; bool ok = readGuide(g); printf("GUIDE %d FROM %u ROAD %s\n", ok, g.roadFrom, g.road); }
     else if (!strcmp(cmd, "fixed")) { g_mirrorFixed = 1; g_mirror = 0; }   // hud_inst "0"
     else if (!strcmp(cmd, "layout6wb")) { use6wb("switch file hud_layout"); layoutLine(); }
@@ -229,6 +233,52 @@ class Hud6wbPath(unittest.TestCase):
         i = [k for k, (f, d) in enumerate(c) if f == 0x20E][0]
         self.assertEqual(c[i], (0x20E, bytes([0, 0x20, 0, 0x1f])))                         # swap: 0x20 hidden, 0x1F shown
         self.assertEqual(c[i + 1:i + 3], [(0x204, bytes([0, 0x1f, 1])), (0x204, bytes([0, 0x20, 0]))])
+
+    def outline_calls(self):
+        out = self.run_h('model 2', 'switches', 'detect', 'draw')
+        c = [(i, f, d) for _, i, f, d in self.calls(out) if f in (0x219, 0x21D) and i == 0]
+        return [d[2] for _, f, d in c if f == 0x219], [d[4] for _, f, d in c if f == 0x21D]
+
+    def test_6wb_no_outlines_by_default(self):
+        """1.5.2, issue #54: every polygon with its own grey rim striped the pictures of several polygons and every fill level"""
+        widths, kinds = self.outline_calls()
+        self.assertTrue(kinds)
+        self.assertEqual(set(kinds), {3})          # filled polygons only
+        self.assertEqual(set(widths), {0})
+
+    def test_6wb_switch_hud_outline_brings_the_outlines_back(self):
+        Path(self.tmp.name, 'hud_outline').write_text('1')
+        try:
+            widths, kinds = self.outline_calls()
+        finally:
+            Path(self.tmp.name, 'hud_outline').unlink()
+        self.assertEqual(kinds.count(2), kinds.count(3))   # each polygon filled and again as a closed outline
+        self.assertEqual(set(widths), {6})
+
+    def test_effect_orange_on_a_6wb_is_11(self):
+        """1.5.2: the 6WB's night tables draw 5 in the route's orange (table 0) or a shade darker, table 1 light grey by day; 11 is
+        orange by day and dark orange at night on all three tables"""
+        out = self.run_h('fx 1', 'fx 2', 'fx 0', 'model 2', 'detect', 'fx 1', 'fx 2', 'fx 0')
+        self.assertEqual(self.line(out, 'FX'), ['FX 5 NIGHT 0 DRAWN 5', 'FX 5 NIGHT 1 DRAWN 5', 'FX 5 NIGHT -1 DRAWN 5',   # not a 6WB
+                                                'FX 5 NIGHT 0 DRAWN 11', 'FX 5 NIGHT 1 DRAWN 11', 'FX 5 NIGHT -1 DRAWN 11'])
+
+    def test_effect_11_on_the_6wb_hud_at_night_is_6(self):
+        """1.5.2: the 6WB's HUD (82/02) draws 11 in the route's orange at night; 6 there, by night and while the HMI has not said"""
+        out = self.run_h('fx 2', 'hf 2', 'model 2', 'detect', 'fx 1', 'hf 2', 'hf 0', 'fx 2', 'hf 2', 'hf 0', 'fx 0', 'hf 2')
+        self.assertEqual(self.line(out, 'HF'), ['HF 2 NIGHT 1 SENT 11',                          # not a 6WB
+                                                'HF 2 NIGHT 0 SENT 11', 'HF 0 NIGHT 0 SENT 11',  # day
+                                                'HF 2 NIGHT 1 SENT 6', 'HF 0 NIGHT 1 SENT 11',   # night: the HUD only
+                                                'HF 2 NIGHT -1 SENT 6'])
+
+    def test_effect_colour_white_left_from_before_is_black(self):
+        """1.5.2: White (4) was the route's own index and never showed; the menu's Black (9) took its place"""
+        for v, want in (('4\n', 9), ('3\n', 3), ('9\n', 9)):
+            Path(self.tmp.name, 'hud_colour').write_text(v)
+            try:
+                out = self.run_h('switches', 'fx 1')
+            finally:
+                Path(self.tmp.name, 'hud_colour').unlink()
+            self.assertEqual(self.line(out, 'FX'), ['FX %d NIGHT 0 DRAWN %d' % (want, want)])
 
     def test_f10_6wb_answering_both_is_the_6wb(self):
         # 1.3.8, issue #2: 0x1F answered 221 x 158 and 5 answered 126 x 126; 1.3.6 took it for a 6WA and drew unseen on 1..6
@@ -524,8 +574,9 @@ class Hud6wbPath(unittest.TestCase):
         self.assertTrue([l for l in out if 'keeps drawing: ignored for this session' in l])
 
     def test_own_calls_coming_back_late_are_ours(self):
-        # a 6WB picture with lanes is more than 32 calls; every call came back with 0x2000 (sWrite): none counted as another client
-        out = self.run_h('model 2', 'detect', 'draw', 'draw', 'nav')
+        # pictures with lanes, more than 64 calls in all (three since 1.5.2: no outlines); every call came back with 0x2000 (sWrite):
+        # none counted as another client
+        out = self.run_h('model 2', 'detect', 'draw', 'draw', 'draw', 'nav')
         sent = int(self.line(out, 'SENT')[-1].split()[1])
         self.assertGreater(sent, 64)
         self.assertEqual(self.line(out, 'NAV'), ['NAV 0'])
