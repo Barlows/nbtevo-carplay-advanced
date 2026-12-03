@@ -66,9 +66,10 @@ was found in the car, and the rules for changing it. README.md is the short user
 | `src/pinch.c` | `libcppinch.so`, preloaded into Connectivity: knob directions, two-finger touchpad HID, rotation as zoom. |
 | `src/probe.cpp` | `libcpprobe.so`: the installer's KOMBI probe, and the clear of an arrow a finished mm-ipod left. |
 | `src/reboot.c` | `libcpreboot.so`: reboots hu-omap (sync + `sysmgr_reboot`). |
-| `src/texts.py` | Menu texts -> `CarPlayMenu_ALL_Texts.zip`. |
+| `src/texts.py`, `src/menu_icon.png`, `tools/menu_icon.py` | Menu texts -> `CarPlayMenu_ALL_Texts.zip`; the entry row's icon (63 x 54 white on transparent, drawn by `tools/menu_icon.py`, Pillow) -> `CarPlayMenu_ALL_Images.zip` as `56001.png` (`IMAGES`; `imageIdModel` 153 in the XML, `ImageDBFile` in the manifest). |
 | `src/tilt_006.json`, `src/tilt_1703.json`, `src/tilt_1607.json`, `src/tilt_1903.json`, `src/tilt_1807.json` | The knob tilt patch words per HMI build (address, original word, new word, with the reasoning). |
-| `plugin/` | The installable plugin, prebuilt: manifest, menu XML, texts zip, `boot.sh`, `restart.sh`, eight libraries. |
+| `plugin/` | The installable plugin, prebuilt: manifest, menu XML, texts and images zips, `boot.sh`, `restart.sh`, eight libraries. |
+| `nbtapps/`, `tools/nbtapps_pkg.py` | The NBTApps package of the `--hud` install (`com.github.st1ng.carplay-advanced`): hooks that run the installer on the head unit (`postInstall` = `install --mode hud --kind id5`, `preRemove` = `uninstall`), the catalogue listing; the tool builds it with `nbtpkg.py` from a checkout of tom-pryor/nbtapps (`--nbtapps`, not vendored: PolyForm Strict). Its file list is read from the installer's `FILES_HUD`; `tests/test_nbtapps_pkg.py`. |
 | `carplay-advanced.sh` | Installer: runs on a computer (installs over SSH) or on the head unit (`--payload`). |
 | `tests/` | Mac-side tests (see [Tests](#tests)). |
 
@@ -164,7 +165,7 @@ boot.sh (from /bin/start_screen.sh): path-manager links for the layout, carplay.
   `bmw::PluginApp` with the framework's constructor (`_ZN3bmw9PluginAppC1E...`, libAppFramework), then swaps in a copy of its vtable
   (`_ZTVN3bmw9PluginAppE`, 2 header words + 41 slots) with slot 22 (`onInit`) replaced. `appOnInit` registers the action handlers
   (`addHandler(actionId, {object, stub})`), calls the base `onInit`, and sets every model (`updateModel(modelId, bool)`).
-- **Manifest and menu**: `CarPlayMenu.manifest` (`<file>{pluginDir}/CarPlayMenu</file>`, DescFile, TextDBFile). `CarPlayMenu.xml` uses
+- **Manifest and menu**: `CarPlayMenu.manifest` (`<file>{pluginDir}/CarPlayMenu</file>`, DescFile, TextDBFile, ImageDBFile). `CarPlayMenu.xml` uses
   `applicationType="Custom"` with `insertStateID="20"` (the Media/Radio list `ST_Ent_Selection`) and `insertAfterFocusID="8195"`
   (right after "Now playing in Apple CarPlay"; without that row it sits after AM). Options are checkboxes (`raAction` +
   `raBoolModel`), submenus are buttons with an `hmiAction` to their own `hmiState`, and the sensitivity levels are radio buttons (the

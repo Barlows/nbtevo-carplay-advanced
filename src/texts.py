@@ -2,8 +2,9 @@
 """Writes CarPlayMenu_ALL_Texts.zip (the plugin's text database, TextDBFile in CarPlayMenu.manifest): one <language>.txt per HMI
 language, lines "id=text"; 100000 is the language name. The ids are the textId of the textIdModels in CarPlayMenu.xml. English in
 every language but Chinese (1.5.0, issues #6 / #24: simplified as tangshijiao's car-tested build had it, traditional for zh-TW); a text
-missing there is English. Run by build.sh."""
-import sys, zipfile
+missing there is English. Run by build.sh, which gives a second path for CarPlayMenu_ALL_Images.zip
+(ImageDBFile: <imageId>.png, see IMAGES)."""
+import os, sys, zipfile
 
 TEXTS = {
     1: 'CarPlay Advanced Settings',
@@ -117,11 +118,24 @@ def body_for(lang):
     return '100000=%s\n' % t.get(100000, 'English') + ''.join('%d=%s\n' % (k, t.get(k, TEXTS[k])) for k in sorted(TEXTS))
 
 
-def main(out):
+IMAGES = {56001: 'menu_icon.png'}     # imageId -> file in src/: the imageIdModels of CarPlayMenu.xml (the entry row's icon)
+
+
+def write_images(out):
+    here = os.path.dirname(os.path.abspath(__file__))
+    with zipfile.ZipFile(out, 'w') as z:
+        for image_id, name in sorted(IMAGES.items()):
+            with open(os.path.join(here, name), 'rb') as f:
+                z.writestr(zipfile.ZipInfo('%d.png' % image_id, (2026, 11, 11, 0, 0, 0)), f.read(), zipfile.ZIP_STORED)
+
+
+def main(out, images_out=None):
+    if images_out:
+        write_images(images_out)
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
         for lang in LANGS + list(TRANSLATED):
             z.writestr(zipfile.ZipInfo('%s.txt' % lang, (2026, 11, 11, 0, 0, 0)), body_for(lang).encode('utf-8'), zipfile.ZIP_DEFLATED)
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(*sys.argv[1:3])

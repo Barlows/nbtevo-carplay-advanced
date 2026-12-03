@@ -79,11 +79,11 @@ KIND=id5
 MODE=
 MODE_REQ=
 RGHOOKS='librghook.so librghook-kombi.so librghook-most.so librghook-both.so'   # one goes in as librghook.so (see "the cluster")
-FILES_FULL="CarPlayMenu.manifest CarPlayMenu.xml CarPlayMenu_ALL_Texts.zip libCarPlayMenu.so $RGHOOKS libcppinch.so libcpreboot.so libcpprobe.so boot.sh restart.sh"
+FILES_FULL="CarPlayMenu.manifest CarPlayMenu.xml CarPlayMenu_ALL_Texts.zip CarPlayMenu_ALL_Images.zip libCarPlayMenu.so $RGHOOKS libcppinch.so libcpreboot.so libcpprobe.so boot.sh restart.sh"
 LIBS_FULL="libCarPlayMenu.so $RGHOOKS libcppinch.so libcpreboot.so libcpprobe.so"
 # HUD-only: the route guidance, and the HUD-only menu (libCarPlayMenu-hud.so / CarPlayMenu-hud.xml, installed as libCarPlayMenu.so /
 # CarPlayMenu.xml; the HMI shows it where the car is coded for apps). The mm-ipod wrapper is built on the unit.
-FILES_HUD="$RGHOOKS libcpprobe.so libcpreboot.so boot.sh restart.sh CarPlayMenu.manifest CarPlayMenu-hud.xml CarPlayMenu_ALL_Texts.zip libCarPlayMenu-hud.so"
+FILES_HUD="$RGHOOKS libcpprobe.so libcpreboot.so boot.sh restart.sh CarPlayMenu.manifest CarPlayMenu-hud.xml CarPlayMenu_ALL_Texts.zip CarPlayMenu_ALL_Images.zip libCarPlayMenu-hud.so"
 LIBS_HUD="$RGHOOKS libcpprobe.so libcpreboot.so libCarPlayMenu-hud.so"     # libcpreboot.so: "restart" where there is no OnOffDSICommander
 FILES=$FILES_FULL
 LIBS=$LIBS_FULL
@@ -627,7 +627,9 @@ if [ "$(uname -s)" != QNX ]; then
             [ "$(hex_at "$SRC/$item" 16 4)" = 03002800 ] || die "Not an ARM shared library: $SRC/$item"
             [ "$(hex_at "$SRC/$item" 40 2)" = 3400 ] || die "Invalid ELF header size: $SRC/$item"
         done
-        [ "$(hex_at "$SRC/CarPlayMenu_ALL_Texts.zip" 0 4)" = 504b0304 ] || die "Invalid ZIP signature: $SRC/CarPlayMenu_ALL_Texts.zip"
+        for item in CarPlayMenu_ALL_Texts.zip CarPlayMenu_ALL_Images.zip; do
+            [ "$(hex_at "$SRC/$item" 0 4)" = 504b0304 ] || die "Invalid ZIP signature: $SRC/$item"
+        done
         grep '<name>CarPlayMenu</name>' "$SRC/CarPlayMenu.manifest" >/dev/null 2>&1 || die 'CarPlayMenu.manifest does not name the CarPlayMenu plugin.'
         grep 'pluginApp' "$SRC/CarPlayMenu.xml" >/dev/null 2>&1 || die 'CarPlayMenu.xml is not an RHMI plugin description.'
         if command -v ksh >/dev/null 2>&1; then
@@ -1671,6 +1673,7 @@ validate_payload() (
     done
     for item in $LIBS; do check_elf "$PAYLOAD/$item"; done
     check_zip "$PAYLOAD/CarPlayMenu_ALL_Texts.zip"
+    check_zip "$PAYLOAD/CarPlayMenu_ALL_Images.zip"
     grep '<name>CarPlayMenu</name>' "$PAYLOAD/CarPlayMenu.manifest" >/dev/null 2>&1 || die 'CarPlayMenu.manifest does not name the CarPlayMenu plugin.'
     menu_xml=CarPlayMenu.xml; [ "$MODE" = hud ] && menu_xml=CarPlayMenu-hud.xml
     grep 'pluginApp' "$PAYLOAD/$menu_xml" >/dev/null 2>&1 || die "$menu_xml is not an RHMI plugin description."

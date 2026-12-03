@@ -2,7 +2,8 @@
 <!-- CarPlay Advanced Settings (src/cpm.cpp). Media/Radio row placed right after "Now playing in Apple CarPlay"
      (focus ID 8195 of ST_Ent_Selection, state 20) with the HMI's "entry button everywhere": applicationType Custom + insertStateID
      + insertAfterFocusID. Options are checkboxes (raAction + raBoolModel), submenus are buttons with an hmiAction, the sensitivity
-     levels radio buttons (raBoolModel, set by the plugin). Texts in CarPlayMenu_ALL_Texts.zip (src/texts.py).
+     levels radio buttons (raBoolModel, set by the plugin). Texts in CarPlayMenu_ALL_Texts.zip (src/texts.py),
+     the entry row's icon (image 56001) in CarPlayMenu_ALL_Images.zip (src/menu_icon.png).
        20 CarPlay Advanced Settings: Full-screen CarPlay, CarPlay directions in HUD, HUD effects >, Car and HUD type >,
           Restart CarPlay, iDrive control >, Restart to apply
        81   HUD effects: Effect colour >, Fill toward the turn, Blink near the turn, HUD debug log
@@ -13,7 +14,7 @@
        50       Touchpad sensitivity: Low, Medium, High -->
 <pluginApps>
   <pluginApp applicationType="Custom" insertStateID="20" insertAfterFocusID="8195" text="CarPlay Advanced Settings" textModel="10">
-    <entryButton action="2" id="1" model="10" text="CarPlay Advanced Settings"/>
+    <entryButton action="2" id="1" model="10" imageModel="153" text="CarPlay Advanced Settings"/>
     <actions>
       <combinedAction id="2">
         <actions>
@@ -53,6 +54,7 @@
       <raAction id="144"/>
     </actions>
     <models>
+      <imageIdModel id="153" imageId="56001"/>
       <textIdModel id="10" textId="1"><synonyms/></textIdModel>
       <textIdModel id="11" textId="2"><synonyms/></textIdModel>
       <raBoolModel id="12"/>

@@ -219,6 +219,25 @@ what the installer detects), `--yes` (no questions), `--host user@address`, `--h
 What changes on the head unit: the plugin folder, the settings folder, and **one line** in the boot script (removed again by
 uninstall). Everything else happens at run time and is gone after a restart once the plugin is removed.
 
+### Install with NBTApps
+
+The turn-by-turn install is also a package for [NBTApps](https://github.com/tom-pryor/nbtapps), the app store that installs
+packages from an Android phone through the NBTApps Agent on the head unit (agent 1.2.0 or later). The package carries the HUD-only
+plugin files and this installer; its hooks run `carplay-advanced.sh install --mode hud` (after the files are placed, also for an
+update) and `uninstall` (before they are removed) on the head unit, with the same backups as a run from a computer. It is the
+`--hud` install only: Full-screen CarPlay, knob tilts and the touchpad on iDrive 5 patch the HMI and need the installer run from a
+computer, which finds the software by hash. The package does not detect the generation, so on iDrive 6 the HUD-only menu's touchpad
+rows stay off; install from a computer for them.
+
+```bash
+python3 tools/nbtapps_pkg.py build --nbtapps ../nbtapps/headunit --key you.key   # out/nbtpkg/<id>-<version>.nbtpkg, signed
+python3 tools/nbtapps_pkg.py record --nbtapps ../nbtapps/headunit                # out/nbtpkg/nbtpkg-record.json for a release
+```
+
+`--nbtapps` is `headunit/` of a checkout of tom-pryor/nbtapps, whose `tools/nbtpkg.py` builds and signs the archive (it is not kept
+here: its licence does not allow redistribution). `nbtapps/listing.json` is the package's listing for
+[nbtapps-packages](https://github.com/tom-pryor/nbtapps-packages). Keep the private key out of every repo.
+
 ## How it works
 
 The short version. [AGENTS.md](AGENTS.md) has everything: every hook, address, file format and finding from the car.
@@ -252,6 +271,7 @@ fake KOMBI, and the installer against a simulated head unit (its shell, file sys
 | `src/` | The plugin and its libraries (C / freestanding C++) |
 | `plugin/` | The built plugin: what the installer uploads |
 | `tests/` | Unit tests |
+| `nbtapps/` | The NBTApps package: its two hooks and its listing; `tools/nbtapps_pkg.py` builds it |
 | `tools/` | The HUD picture generator (from Mapbox's drawings), the previews, and two scripts for the head unit: `hud_probe.sh` (probes the cluster's HUD) and `hud_sim.sh` (a pretend route, to see the HUD effects without driving) |
 | `docs/` | The HUD previews |
 | `.claude/skills/` | Skills for AI coding agents (below) |

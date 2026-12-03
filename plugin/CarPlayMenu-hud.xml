@@ -9,7 +9,7 @@
        50       Touchpad sensitivity: Low, Medium, High -->
 <pluginApps>
   <pluginApp applicationType="Custom" insertStateID="20" insertAfterFocusID="8195" text="CarPlay Advanced Settings" textModel="10">
-  <entryButton action="2" id="1" model="10" text="CarPlay Advanced Settings" />
+  <entryButton action="2" id="1" model="10" imageModel="153" text="CarPlay Advanced Settings" />
   <actions>
     <combinedAction id="2">
       <actions>
@@ -44,6 +44,7 @@
     <raAction id="144" />
   </actions>
   <models>
+    <imageIdModel id="153" imageId="56001" />
     <textIdModel id="10" textId="1">
       <synonyms />
     </textIdModel>

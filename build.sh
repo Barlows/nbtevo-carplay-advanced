@@ -66,7 +66,8 @@ for sid, rows in keep_rows.items():
     for c in list(comps):
         if int(c.get('action')) not in rows:
             comps.remove(c)
-used = {int(app.find('entryButton').get('action')), int(app.find('entryButton').get('model'))}
+entry = app.find('entryButton')
+used = {int(entry.get(k)) for k in ('action', 'model', 'imageModel') if entry.get(k)}
 for st in states:
     used.add(int(st.get('textModel')))
     for c in st.find('components'):
@@ -118,6 +119,6 @@ for v in kombi most both; do
         -Wno-incompatible-library-redeclaration -Wno-builtin-requires-header -c src/rghook.c -o out/rghook-$v.o
   "${LD[@]}" --allow-multiple-definition -soname librghook.so -o $OUT/librghook-$v.so out/rghook-$v.o "${O[@]}" "${LIBS[@]}"
 done
-# menu texts
-python3 src/texts.py $OUT/CarPlayMenu_ALL_Texts.zip
+# menu texts and the entry row's icon
+python3 src/texts.py $OUT/CarPlayMenu_ALL_Texts.zip $OUT/CarPlayMenu_ALL_Images.zip
 ls -l $OUT

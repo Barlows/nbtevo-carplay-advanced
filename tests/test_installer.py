@@ -10,7 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
 SOURCE = HERE / 'carplay-advanced.sh'
-FILES = ('CarPlayMenu.manifest', 'CarPlayMenu.xml', 'CarPlayMenu_ALL_Texts.zip', 'libCarPlayMenu.so', 'librghook.so',
+FILES = ('CarPlayMenu.manifest', 'CarPlayMenu.xml', 'CarPlayMenu_ALL_Texts.zip', 'CarPlayMenu_ALL_Images.zip', 'libCarPlayMenu.so', 'librghook.so',
          'librghook-kombi.so', 'librghook-most.so', 'librghook-both.so', 'libcppinch.so', 'libcpreboot.so', 'libcpprobe.so', 'boot.sh',
          'restart.sh')
 LIBS = ('libCarPlayMenu.so', 'librghook.so', 'librghook-kombi.so', 'librghook-most.so', 'librghook-both.so', 'libcppinch.so',
@@ -159,6 +159,8 @@ class Base(object):
         (dest / 'CarPlayMenu-hud.xml').write_text('<pluginApps><pluginApp applicationType="Radio" hud="1"/></pluginApps>\n')
         with zipfile.ZipFile(dest / 'CarPlayMenu_ALL_Texts.zip', 'w') as z:
             z.writestr('db', b'texts')
+        with zipfile.ZipFile(dest / 'CarPlayMenu_ALL_Images.zip', 'w') as z:
+            z.writestr('56001.png', b'image')
         # boot.sh: records that it ran, and links like the real one for the switches that are on. The real boot.sh uses QNX "ln -sP"
         # (a path-manager link that overrides the original file in place); the host has no path-manager, so "ln -sf" stands in for it.
         (dest / 'boot.sh').write_text('#!/bin/ksh\necho "boot %s" >> "$TEST_CALLS"\n'

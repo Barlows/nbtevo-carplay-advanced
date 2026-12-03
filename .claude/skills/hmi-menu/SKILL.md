@@ -12,6 +12,7 @@ row, a checkbox that never ticks, or an empty label:
 |---|---|---|
 | RHMI description | `plugin/CarPlayMenu.xml` (committed as is, not generated) | actions, models, hmiStates (pages) and their components |
 | Texts | `src/texts.py` -> `plugin/CarPlayMenu_ALL_Texts.zip` (by `build.sh`) | `textId -> English`, the same text in every HMI language |
+| Images | `src/menu_icon.png` -> `plugin/CarPlayMenu_ALL_Images.zip` (`IMAGES` in `texts.py`, `tools/menu_icon.py` draws it) | `imageId -> png`; the entry row's icon is `imageIdModel` 153 (`imageId` 56001) on the `entryButton`'s `imageModel` |
 | Behaviour | `src/cpm.cpp` | handlers (`addHandler(actionId)`), models (`updateModel(modelId, bool)`), switch files |
 
 Always finish with:
