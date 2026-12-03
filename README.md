@@ -41,7 +41,7 @@ The menu:
 Media/Radio > CarPlay Advanced Settings
   Full-screen CarPlay
   CarPlay directions in HUD
-  HUD effects >        Effect colour > (Orange, Grey, White) / Fill toward the turn / Blink near the turn / HUD debug log
+  HUD effects >        Effect colour > (Orange, Grey, Black) / Fill toward the turn / Blink near the turn / HUD debug log
   Car and HUD type >   Automatic / BMW 6WA cluster / BMW 6WB cluster / BMW 6WB cluster + HUD / BMW 6WB, HUD only / MINI
   Restart CarPlay
   iDrive control >     Enable knob tilts
@@ -57,7 +57,7 @@ puts on the turn-by-turn part by default (`--hud`), with a **HUD-only menu** in 
 ```
 Media/Radio > CarPlay Advanced Settings
   CarPlay directions in HUD
-  HUD effects >        Effect colour > (Orange, Grey, White) / Fill toward the turn / Blink near the turn / HUD debug log
+  HUD effects >        Effect colour > (Orange, Grey, Black) / Fill toward the turn / Blink near the turn / HUD debug log
   Car and HUD type >   Automatic / BMW 6WA cluster / BMW 6WB cluster / BMW 6WB cluster + HUD / BMW 6WB, HUD only / MINI
   Restart CarPlay
   iDrive control >     Touchpad >   Enable touchpad / Touchpad sensitivity > (Low, Medium, High)      (iDrive 6)

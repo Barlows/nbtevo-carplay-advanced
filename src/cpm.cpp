@@ -16,7 +16,7 @@
 //     HUD effects
 //       84 / 85  Fill toward the turn       hud_fill (hud.h): the maneuver fills with the effect colour over the last 300 m
 //       88 / 89  Blink near the turn        hud_blink: it blinks route colour <-> effect colour in the last fifth
-//       Effect colour                       96-98 / 99-101: Orange / Grey / White = hud_colour 5 / 3 / 4 (F54 palette at night)
+//       Effect colour                       96-98 / 99-101: Orange / Grey / Black = hud_colour 5 / 3 / 9 (docs/HUD_COLOURS.md)
 //       108 / 109 HUD debug log
 //     120 > Car and HUD type (main menu, 1.4.2) 124-128 / 129-133: Automatic / BMW 6WA cluster / BMW 6WB cluster / BMW 6WB cluster + HUD /
 //                                           MINI = hud_car auto / 6wa / 6wb / 6wb_hud / mini (1.4.0; hud.h readCar: the layout, the
@@ -247,18 +247,21 @@ int sensLevel(u32 mm) {
   return mm < 138 ? 0 : mm < 213 ? 1 : 2;
 }  // a hand-written value shows as the nearest level
 
-// "HUD effects > Effect colour": radio buttons for hud_colour, the fill / blink colour index (hud.h); F54 palette at night
-// (hud_probe.sh colours, 2026-11-13): 5 orange, 3 grey, 4 white (the route's own colour)
+// "HUD effects > Effect colour": radio buttons for hud_colour, the fill / blink colour index (hud.h). What each index looks like on
+// every cluster, day and night: docs/HUD_COLOURS.md. Black 9 (1.5.2) replaced White 4, the route's own index, which never showed;
+// a hud_colour of 4 left from before counts as Black (here and in hud.h).
 struct Colour {
   unsigned action, model;
   u32 index;
   const char *label;
   int pad;
 };
-const Colour kColours[3] = { { 96, 99, 5, "Orange", 0 }, { 97, 100, 3, "Grey", 0 }, { 98, 101, 4, "White", 0 } };
+const Colour kColours[3] = { { 96, 99, 5, "Orange", 0 }, { 97, 100, 3, "Grey", 0 }, { 98, 101, 9, "Black", 0 } };
 const char *const kHudColour = "/var/opt/hmi/data/rw/carplaymenu/hud_colour";
 int colourLevel() {
   u32 c = flagNum(kHudColour, 5, 0, 31);
+  if (c == 4)
+    c = 9;  // White before 1.5.2
   for (int k = 0; k < 3; k++)
     if (kColours[k].index == c)
       return k;
@@ -1928,7 +1931,7 @@ bool onColOrange(void *, const bmw::Parcel &) {
 bool onColGrey(void *, const bmw::Parcel &) {
   return setColour(1);
 }
-bool onColWhite(void *, const bmw::Parcel &) {
+bool onColBlack(void *, const bmw::Parcel &) {
   return setColour(2);
 }
 bool setCar(int k) {
@@ -2080,7 +2083,7 @@ bool appOnInit(bmw::PluginApp *self) {
     d.stub = sens[k];
     self->addHandler(kSens[k].action, d);
   }
-  static const Stub cols[3] = { onColOrange, onColGrey, onColWhite };
+  static const Stub cols[3] = { onColOrange, onColGrey, onColBlack };
   for (int k = 0; k < 3; k++) {
     bmw::ActionDelegate d;
     d.object = self;

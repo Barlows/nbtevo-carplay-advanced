@@ -6,7 +6,7 @@
        20 CarPlay Advanced Settings: Full-screen CarPlay, CarPlay directions in HUD, HUD effects >, Car and HUD type >,
           Restart CarPlay, iDrive control >, Restart to apply
        81   HUD effects: Effect colour >, Fill toward the turn, Blink near the turn, HUD debug log
-       93     Effect colour: Orange, Grey, White
+       93     Effect colour: Orange, Grey, Black
       121   Car and HUD type: Automatic, BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, BMW 6WB, HUD only, MINI
        41   iDrive control: Enable knob tilts, Touchpad >, Enable rotation as zoom
        44     Touchpad: Enable touchpad, Tap touchpad as click, Touchpad sensitivity >, Two fingers tap to back
