@@ -374,6 +374,52 @@ inline bool sameBytes(const u8 *a, const u8 *b, u32 n) {
       return false;
   return true;
 }
+// HMI 1807-490 Build 29 (issue #59) and the HMIs of PSdZData's NBT Evo SWFL 007_001_016 (1911-490-1922A Build 22), 007_030_001
+// (2103-520-2051A Build 37) and 007_039_008 (2111-540-2142A Build 28): names by index and the CarPlay slot keyed on
+// IsCarPlayFullscreen, both as on 006_017_006, but every name index is the build's own (1911: 2276 / 4683 / 25912 / 23831 / 4399),
+// so hasFullscreen006, which matches 006's indices, refuses them. Found by shape instead: exactly one slot in the whole file
+//   vec3(select(ref own, ref constant, ref constant), ref constant, ref own)
+// that is 006's "vec3(IsCarPlayFullscreen ? screenW : smallScreenW, defaultD, eParam_WidgetHeight)". Nothing is written: the flag
+// the plugin forces on is all it takes. Named layouts never match (their references are strings: hasFullscreenNamed).
+// clang-format off
+static const u8 kSelect3[] = { 0x08,0x12,0x10,0x0b,0x10,0x02,0x10,0x02 };         // select(bool, float, float)
+// clang-format on
+// The operand at b[p] as "select(ref own, ref constant, ref constant)" (1a <len> 12 <len> 2a <len> select, three references,
+// nothing else); next is the byte after it.
+inline bool selectOperand(const u8 *b, u32 e, u32 p, u32 &next) {
+  u32 i = p, t, len;
+  if (i >= e || !varint(b, e, i, t) || t != 0x1a || !varint(b, e, i, len) || len > e - i)
+    return false;
+  u32 oe = i + len;
+  if (!varint(b, oe, i, t) || t != 0x12 || !varint(b, oe, i, len) || i + len != oe)
+    return false;
+  if (!varint(b, oe, i, t) || t != 0x2a || !varint(b, oe, i, len) || i + len != oe)
+    return false;
+  if (i + sizeof kSelect3 > oe || !sameBytes(b + i, kSelect3, sizeof kSelect3))
+    return false;
+  u32 q = i + sizeof kSelect3, idx, kind, vs, vl;
+  static const u32 kinds[3] = { 0, 4, 4 };
+  for (int k = 0; k < 3; k++)
+    if (!refOperand(b, oe, q, idx, kind, vs, vl, q) || kind != kinds[k])
+      return false;
+  if (q != oe)
+    return false;
+  next = oe;
+  return true;
+}
+inline bool hasFullscreenIndexed(const u8 *b, u32 n) {
+  u32 slots = 0;
+  for (u32 p = 0; p + sizeof kVec3 <= n; p++) {
+    if (!sameBytes(b + p, kVec3, sizeof kVec3))
+      continue;
+    u32 q = p + sizeof kVec3, i1, k1, v1, l1, i2, k2, v2, l2;
+    if (selectOperand(b, n, q, q) && refOperand(b, n, q, i1, k1, v1, l1, q) && k1 == 4 && refOperand(b, n, q, i2, k2, v2, l2, q) &&
+        k2 == 1)
+      slots++;
+  }
+  return slots == 1;
+}
+
 // out needs n + 64 bytes. Returns the new size (n + 2 in Build 79), 0 if it is not the expected layout (or already changed).
 inline u32 patchCommonRef(const u8 *b, u32 n, u8 *out) {
   u32 slots = 0, ss = 0, se = 0, w = 0, wvs = 0, wvl = 0;
