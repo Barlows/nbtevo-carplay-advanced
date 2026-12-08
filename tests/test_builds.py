@@ -150,11 +150,27 @@ class TiltTables(unittest.TestCase):
         # install ran in the car; 1703 Build 139's code ("pressed" in r8, CTouchData list +8/+0xc) at its own addresses, no flag code
         e = kbuilds()['ID5_1703-490-1650HA Build 79']
         self.assertEqual(e[:9], [0x8e3008, 0x1f9fc1c, 0x4e60, 0x1f9fb7c, 0x52b0, 8, 0xc, 0x18, 0x1c])
-        self.assertEqual(e[9:], ['kTilt1703b79', 0, 0, 4, 1])      # no MINI layout; common layout by patchCommonRef; widened ini
+        self.assertEqual(e[9:], ['kTilt1703b79', 'kFsCode1703b79', 0, 4, 1])  # no MINI layout; patchCommonRef; widened ini
+        fs = CPM[CPM.index('const Word kFsCode1703b79[] = {'):]
+        fs = re.findall(r'\{ (0x[0-9a-f]+), (0x[0-9a-f]+), (0x[0-9a-f]+) \}', fs[:fs.index('};')])
+        self.assertEqual(fs, [('0x8e2b5c', '0xe3a00001', '0xe3a00002')])  # CCarPlayActivity slot 18: mov r0, #1 -> mov r0, #2
         self.assertEqual((TILTS['1703b79'][10]['new'], TILTS['1703b79'][12]['new']), ('978d810c', '01a05008'))
         self.assertEqual(e[1] - e[3], 0xa0)                         # the controller and playback sends, as in every build
         e7 = kbuilds()['ID5_1703-490-1650ZD Build 139']
         self.assertEqual(e[5:9], e7[5:9])                           # Build 139's CTouchData
+
+    @unittest.skipUnless(os.environ.get('CPA_HMI_1703B79'), 'CPA_HMI_1703B79: the plain HmiMain3D of ID5_1703-490-1650HA Build 79')
+    def test_fs_word_1703b79(self):
+        # the word kFsCode1703b79 changes is CCarPlayActivity's slot 18, a function no other class or call uses
+        data = Path(os.environ['CPA_HMI_1703B79']).read_bytes()
+        self.assertEqual(hashlib.sha256(data).hexdigest(), 'a9bc4109d0dee3b3b3217fefa605e6e1f62f96068fd5288760f26dbf733e32c7')
+        u32 = lambda va: struct.unpack_from('<I', data, va - 0x100000)[0]  # file offset 0 at 0x100000 (text and rodata)
+        vt = 0x2aad3f0
+        name = u32(u32(vt - 4) + 4)
+        self.assertEqual(data[name - 0x100000:name - 0x100000 + 19], b'16CCarPlayActivity\0')
+        self.assertEqual(u32(vt + 4 * 18), 0x8e2b58)
+        self.assertEqual([u32(0x8e2b58 + 4 * i) for i in range(4)], [0xe92d4800, 0xe3a00001, 0xe28db004, 0xe8bd8800])
+        self.assertEqual(data.count(struct.pack('<I', 0x8e2b58)), 1)
 
     def test_installer_lists_1703b79(self):
         s = (ROOT / 'carplay-advanced.sh').read_text()

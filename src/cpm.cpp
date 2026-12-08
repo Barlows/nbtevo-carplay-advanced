@@ -408,6 +408,16 @@ const Word kFsCode1803i[] = {
 };
 // clang-format on
 
+// ID5_1703-490-1650HA Build 79 (issue #40) has no CARPLAY_FULLSCREEN flag. Its CCarPlayActivity (vtable 0x2aad3f0) lines up slot by slot
+// with 1911-490 Build 22's (0x2a9c110), where the flag changes slot 18, a per-state value: 1911 returns flag ? 2 : 1, 1703 always 1.
+// Returning 2 makes this build treat CarPlay as full screen as 18-03 and newer do: the split screen is no longer offered (OPTION
+// shows it greyed out) and CarPlay keeps the whole screen. Tested in the car (2026-12-08) together with the layout patch.
+// clang-format off
+const Word kFsCode1703b79[] = {
+  { 0x8e2b5c, 0xe3a00001, 0xe3a00002 },  // CCarPlayActivity slot 18 (0x8e2b58): mov r0, #1 -> mov r0, #2
+};
+// clang-format on
+
 // ID5_1811-490-1827D Build 34: the CARPLAY_FULLSCREEN flag reads, forced on (read from the car; same six ldrb + the variant query).
 // clang-format off
 const Word kFsCode1811[] = {
@@ -460,7 +470,8 @@ const Word kFsCode1811[] = {
 //   1703b79      ID5_1703-490-1650HA Build 79 (head unit NBTevo_K17052I; BMW F22 230i xDrive, 6WA, issue #40): the installer's HMI scan of
 //                the car's own HmiMain3D (sha256 a9bc4109..., scan 745426de...), every value as the scan found it and as the full install
 //                ran in the car (knob tilts, touchpad, full screen): 1703 Build 139's code ("pressed" in r8, CTouchData list +8/+0xc,
-//                time +0x18, origin +0x1c, proxies +0x4e60 / +0x52b0) at its own addresses. No CARPLAY_FULLSCREEN flag. Its common
+//                time +0x18, origin +0x1c, proxies +0x4e60 / +0x52b0) at its own addresses. No CARPLAY_FULLSCREEN flag: kFsCode1703b79
+//                sets CarPlay's full-screen state instead (no split screen; tested in the car). Its common
 //                layout (215 KB) names everything by index, as 1607's, but its CarPlay state has 1703 Build 139's shape (the slot's width
 //                the reference smallScreenW): pbw::patchCommonRef (pbwBmw 4, tested in the car). No MINI layout on that unit (pbw 0).
 struct Build {
@@ -470,7 +481,7 @@ struct Build {
   const Word *tilt;
   u32 tiltN;
   const Word *fs;
-  u32 fsN;     // CARPLAY_FULLSCREEN flag reads forced on (0 = no flag)
+  u32 fsN;     // CARPLAY_FULLSCREEN flag reads forced on (1703 Build 79: CarPlay's full-screen state); 0 = nothing
   u32 pbw;     // MINI layout: 1 = pbw::patch (006, IsCarPlayFullscreen ?), 2 = pbw::patchFixed
   u32 pbwBmw;  // common layout (BMW): 1 = already "IsCarPlayFullscreen ? screenW" (pbw::hasFullscreen006 / hasFullscreenNamed,
                // nothing written),
@@ -527,7 +538,7 @@ const Build kBuilds[] = {
     /* touchFn, ctlSetFn, ctlProxy, playFn, playObj */ 0x8e3008, 0x1f9fc1c, 0x4e60, 0x1f9fb7c, 0x52b0,
     /* tdFirst, tdEnd, tdTime, tdOrigin */             8, 0xc, 0x18, 0x1c,
     /* tilt */ kTilt1703b79, sizeof kTilt1703b79 / sizeof kTilt1703b79[0],
-    /* fs */   0, 0,                      // no CARPLAY_FULLSCREEN flag in this build
+    /* fs */   kFsCode1703b79, sizeof kFsCode1703b79 / sizeof kFsCode1703b79[0],  // no flag: CarPlay's full-screen state instead
     /* pbw, pbwBmw, ini */ 0, 4, 1 },     // common layout by index, slot width by reference (patchCommonRef); the scan's values (#40)
 };
 // clang-format on
