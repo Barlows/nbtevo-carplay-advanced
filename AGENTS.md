@@ -348,6 +348,14 @@ a MINI of this build keeps the option off. Its `carplay.ini` (Version 1.09, `Mod
 plus its own `[TouchScreen]` and a 4096 x 4096 `[TouchPadInput]` (the plugin's touchpad section replaces it in the working copy).
 `check` recognises the layout by its structure (header 21238 + the 900 or 1440 slot), not as "no LT_State_CarPlay".
 
+**The split screen** (`kFsCode1607`, untested in a car): 1607 has no `CARPLAY_FULLSCREEN` flag and no flag reads; its `CCarPlayActivity`
+answers the display state from a constant. Slot 18 of its vtable (`0x29c3ef8`, typeinfo `16CCarPlayActivity` at `0x29c4160`) is
+`0x8b497c`, the only reference to it, a four-instruction getter (`push {fp,lr}; mov r0, #1; add fp,sp,#4; pop {fp,pc}`). `kFsCode1607`
+writes 2 over `0x8b4980` (`e3a00001` -> `e3a00002`), the state 006's coding and `1703-490-1650HA Build 79` (PR #56, `kFsCode1703b79`)
+produce, and iDrive then greys the split screen out. The slot was matched to B79's by index and getter shape, not against that build's
+HmiMain3D, so the first car run is what confirms it; `tests/test_builds.py` (`test_fullscreen_state`) pins the vtable chain, not only
+the word.
+
 **BMW** (and BMW i, Rolls-Royce; from the 2018 PSdZData, not tried in a car):
 - **Which layout.** The brand packages are split by the head unit's part: MINI parts carry `swfl_2716` (`mini/`) and `2717` (`bmwi/`,
   id6l only), the larger BMW parts `2718` (`rr/`) and `2719` (`bmw/`). `bmw/id5` has no `Spec_State_Merged.pbw` and `rr/id5` has one
@@ -1143,7 +1151,7 @@ as an argument (macOS's sh brace-expands it inside `-c`).
 | `test_hud_brand_6wb.py` | on `test_hud_init.py`'s harness, what 1.2.11 / 1.2.12 added: the picture box by `HMI_BRAND` (02 MINI, others the 6WA box, unset or odd values the layout), `hud_text_handles` on a 6WB (6WA handles ignored, its own taken; the F25 set still taken on a 6WA), the 6WB picture through `toWide` |
 | `test_rghook_lanes.py` | `rghook.c` lane decoding into the routeguidance file; lane sets and maneuvers kept by index on a long route, the store full |
 | `test_rghook_link.py` | `rghook.c`'s `read()` / `write()` on a socket pair: the driver gets the stream in order with every route-guidance packet replaced, for reads down to 9 bytes and chunks down to 1; one longer than the hold buffer goes on as it is; packets written in pieces (header alone, header cut, 1-byte writes) and short transport writes leave renumbered and whole |
-| `test_builds.py` | `kBuilds` and `src/tilt_*.json` without firmware: the same 19 places and new code in every build, every branch lands where meant, the 1607 entry and its installer rows; with `CPA_HMI_1607` (the plain HmiMain3D of 1607 Build 153) every 1607 value against the file: tilt originals, hook entries, `CTouchData` loads, the controller send's call and proxy, the playback call; with `CPA_HMI_1903` (1903-490 Build 41) the 1903 entry the same way, the seven flag-code words included |
+| `test_builds.py` | `kBuilds` and `src/tilt_*.json` without firmware: the same 19 places and new code in every build, every branch lands where meant, the 1607 entry and its installer rows; with `CPA_HMI_1607` (the plain HmiMain3D of 1607 Build 153) every 1607 value against the file: tilt originals, hook entries, `CTouchData` loads, the controller send's call and proxy, the playback call, the display-state getter (`kFsCode1607`: vtable slot 18, its constant body, the word); with `CPA_HMI_1903` (1903-490 Build 41) the 1903 entry the same way, the seven flag-code words included |
 | `test_layout.py` | `pbwpatch.h` and `iniwide.h`: synthetic layouts and carplay.ini files; with `CPA_LAYOUTS` (a folder with the package's files, e.g. IDEmu's `cache/bmw-layouts/<build>/...`) the real MINI and common layouts of both builds and carplay.ini, outputs pinned by SHA-256; `hasFullscreenNamed` on a synthetic 1903-like layout, and with `CPA_LAYOUTS/1903/...` the car's common layout of issue #10; `patchCommonShape`: synthetic CarPlay states of both forms (the literal 900 slot of 1607, the reference slot of 1703 Build 79) widened, each found with other indices too, refused again once wide; A4A's 819 slot / two slots / a slot without the panel / two panels / a panel before the slot / 1703 Build 139's named layout refused, and with `CPA_LAYOUTS/1607/...` the car's file (`ee50dd54...` -> `62ba4c59...`) |
 | `test_kombi.py` | `kombi.h` against a fake KOMBI on 127.0.0.1: headers, sequences, rejection, cookies, reconnect, probe, the clear's pid check, mappings, the lane row kept through a short gap and sent on its second tick; the street by width (the width table, USPS's list as ghackt sent it, each stage, exits on every exit maneuver, the ruler) |
 | `test_rgkombi.py` | `librghook-kombi` end to end: iAP2 messages in, KOMBI frames out, marker, switch off, left-over arrow, BMW-route yield (a log file in place of `sloginfo`), a route-state-0 gap kept and one over 8 s cleared, a maneuver's data waited for, `kombi_road_max` and `kombi_road_ruler` |
@@ -1187,6 +1195,10 @@ Open / not verified:
   touchpad, zoom with its own `libconn_carplay.so`, the HUD directions with its own mm-ipod; full screen works there since 1.2.12).
   The `touch data` line for `tdTime` is still to come from the owner. The HUD on a route with the 6WA box (1.2.12: by `HMI_BRAND`). That car also has NBT-AAD installed (`/opt/hmi/ID5/data/ro/Plugins/NbtAad`): both use the MOST `HUDTerminal`, so CarPlay
   directions with Android Auto running is the first thing to suspect if the cluster misbehaves.
+- Issue #8's split screen (`kFsCode1607`): first whether 1607 offers the split screen over full-width CarPlay at all, then whether
+  the patched display-state getter greys it out without changing anything else. The slot was matched to 1703-490-1650HA Build 79's
+  by index and shape (no B79 HmiMain3D here to compare the two vtables); a wrong slot would change another getter silently, so
+  tilts, touchpad, zoom and HUD are checked in the same run.
 - Issue #11 (F30 2016, 2211-490 Build 13, iDrive 6, HUD-only): whether the arrow, texts and lanes draw (MOST from mm-ipod), which
   cluster profile it answers, and the HUD-only menu with A4A coded; the files' hashes.
 - Issue #1 (F06, 6WB, 1803-510-1749I Build 66, scanned full install): whether 82/02 is the windscreen HUD and takes the 6WB calls

@@ -93,8 +93,10 @@ class TiltTables(unittest.TestCase):
                                   'ID5_1803-510-1749I Build 66', 'ID5_1703-490-1650HA Build 79'})
         e = b['ID5_1607-490-1610T Build 153']
         self.assertEqual(e[:9], [0x8b4d24, 0x1ec2a24, 0x4d64, 0x1ec2984, 0x51b4, 8, 0xc, 0x18, 0x1c])
-        self.assertEqual(e[9], 'kTilt1607')
-        self.assertEqual(e[11:], [0, 3, 1])                         # BMW common layout patch (900 -> 1440, panel off screen), widened ini
+        self.assertEqual(e[9:], ['kTilt1607', 'kFsCode1607', 0, 3, 1])   # BMW common layout patch (900 -> 1440, panel off screen), widened ini
+        fs = CPM[CPM.index('const Word kFsCode1607[] = {'):]
+        fs = re.findall(r'\{ (0x[0-9a-f]+), (0x[0-9a-f]+), (0x[0-9a-f]+) \}', fs[:fs.index('};')])
+        self.assertEqual(fs, [('0x8b4980', '0xe3a00001', '0xe3a00002')])  # CCarPlayActivity slot 18: 1 -> 2
         # the controller and playback proxies keep their distance from 1703's (both 0xfc lower), the send functions theirs (0xa0)
         e7 = b['ID5_1703-490-1650ZD Build 139']
         self.assertEqual(e7[2] - e[2], 0xfc)
@@ -317,6 +319,19 @@ class Build1607(unittest.TestCase):
         self.assertEqual([self.u32(call - 12 + 4 * i) for i in range(3)], [0xe3a0108d, 0xe2800c51, 0xe28000b4])
         self.assertEqual(b_target(call, self.u32(call)), self.e[3])
 
+    def test_fullscreen_state(self):
+        # the display-state getter: vtable 0x29c3ef8 (typeinfo 16CCarPlayActivity), slot 18 (+8 + 4*18 = 0x29c3f48) names 0x8b497c;
+        # that function is the 4-instruction constant getter and the only reference to it is this vtable slot; the patch writes 2.
+        self.assertEqual(self.u32(0x29c3ef8 + 4), 0x029c4160)                 # typeinfo (the name 16CCarPlayActivity is at 0x29c414c)
+        self.assertEqual(self.u32(0x29c3f48), 0x008b497c)                     # slot 18
+        self.assertEqual([self.u32(0x8b497c + 4 * i) for i in range(4)],
+                         [0xe92d4800, 0xe3a00001, 0xe28db004, 0xe8bd8800])    # push {fp,lr}; mov r0, #1; add fp,sp,#4; pop {fp,pc}
+        fs = CPM[CPM.index('const Word kFsCode1607[] = {'):]
+        words = re.findall(r'\{ (0x[0-9a-f]+), (0x[0-9a-f]+), (0x[0-9a-f]+) \}', fs[:fs.index('};')])
+        self.assertEqual(len(words), 1)
+        for a, o, n in words:
+            self.assertEqual(self.u32(int(a, 16)), int(o, 16), a)             # what the plugin compares before it writes
+            self.assertEqual(int(a, 16), 0x8b497c + 4)                        # the getter's mov r0, #1
 
 
 @unittest.skipUnless(os.environ.get('CPA_HMI_1903'), 'CPA_HMI_1903: the plain HmiMain3D of ID5_1903-490-1837J Build 41')

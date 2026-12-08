@@ -431,6 +431,18 @@ const Word kFsCode1811[] = {
 };
 // clang-format on
 
+// ID5_1607-490-1610T Build 153 has no CARPLAY_FULLSCREEN flag and no flag reads either: its CCarPlayActivity answers the display state
+// from a constant. Slot 18 of its vtable (0x29c3ef8, typeinfo 16CCarPlayActivity; the slot is the only place that names 0x8b497c) is
+// 0x8b497c, a getter that returns 1. 2 is the full-screen state (006 gets it from the coding, 1703-490-1650HA Build 79 makes it with
+// PR #56's kFsCode1703b79) and iDrive then treats CarPlay as full screen: OPTION greys the split screen out. Same 4-instruction getter
+// shape as that build's (push {fp,lr}; mov r0, #N; add fp,sp,#4; pop {fp,pc}), the mov at +4. Only written with Full-screen CarPlay
+// on (OPT_FS + fsAvailable()); not yet tried in a car.
+// clang-format off
+const Word kFsCode1607[] = {
+  { 0x8b4980, 0xe3a00001, 0xe3a00002 },  // CCarPlayActivity slot 18 (0x8b497c): mov r0, #1 -> mov r0, #2
+};
+// clang-format on
+
 // ---- HMI builds ---------------------------------------------------------------------------------------------------------------------
 // Addresses and offsets that depend on HmiMain3D. The build is chosen from version.txt; every word is still checked before it is written.
 //   006_017_006  ID5_1803-510-1749MA Build 71
@@ -445,7 +457,9 @@ const Word kFsCode1811[] = {
 //                the send), but takes the same CTouchData (list +8/+0xc, origin +0x1c, 10-byte fingers) and has the same entry.
 //                handleControllerInput 0x8b568c is 1703's code; the proxies of *(activity + 0xb0) sit 0xfc lower (controller +0x4d64,
 //                playback +0x51b4, touchpad +0x4dd0, touchscreen +0x4e3c); the two send functions (0x1ec2a24 controller, 0x1ec2984
-//                playback) are 0xa0 apart as in 1703 and serialise the same fields. No CARPLAY_FULLSCREEN flag. Its common layout
+//                playback) are 0xa0 apart as in 1703 and serialise the same fields. No CARPLAY_FULLSCREEN flag, and no flag reads: its
+//                CCarPlayActivity's display-state getter (vtable slot 18, 0x8b497c) returns a constant 1; kFsCode1607 makes it 2 (the
+//                full-screen state) so iDrive greys the split screen out (not yet tried in a car). Its common layout
 //                (202 KB) names everything by index (no LT_State_CarPlay string, no state index to key on): pbw::patchCommonShape
 //                finds the one literal 900.0f slot and the side-panel position in its state and widens them as patchCommon1703 does
 //                (pbwBmw 3; tested in a BMW F20, 1.2.12), carplay.ini to 1440 / 1280. Its MINI
@@ -516,7 +530,7 @@ const Build kBuilds[] = {
     /* touchFn, ctlSetFn, ctlProxy, playFn, playObj */ 0x8b4d24, 0x1ec2a24, 0x4d64, 0x1ec2984, 0x51b4,
     /* tdFirst, tdEnd, tdTime, tdOrigin */             8, 0xc, 0x18, 0x1c,
     /* tilt */ kTilt1607, sizeof kTilt1607 / sizeof kTilt1607[0],
-    /* fs */   0, 0,                      // no CARPLAY_FULLSCREEN flag in this build
+    /* fs */   kFsCode1607, sizeof kFsCode1607 / sizeof kFsCode1607[0],
     /* pbw, pbwBmw, ini */ 0, 3, 1 },     // common layout by index, the slot's width the literal 900 (patchCommonShape); no MINI state
   { "ID5_1903-490-1837J Build 41", "1903-490 Build 41",
     /* touchFn, ctlSetFn, ctlProxy, playFn, playObj */ 0x44d53c, 0x2137d88, 0x4e60, 0x2137ce8, 0x52b0,
