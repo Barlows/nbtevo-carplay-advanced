@@ -138,7 +138,7 @@ Car-tested configurations:
 | Model | HMI build | Verified |
 |---|---|---|
 | MINI F54, 8.8" | `ID5_1703-490-1650ZD Build 139` | Full-screen CarPlay, iDrive controls, MOST HUD guidance and effects, lanes |
-| BMW F22, 8.8" (6WA, no HUD) | `ID5_1703-490-1650HA Build 79` | Full install with scanned HMI addresses: full-screen CarPlay (the index-named common layout, `pbw::patchCommonRef`, and CarPlay's full-screen state, so no split screen), knob tilts, touchpad; MOST turn-by-turn on the 6WA without a HUD (issue #40) |
+| BMW F22, 8.8" (6WA, no HUD) | `ID5_1703-490-1650HA Build 79` | Full install with scanned HMI addresses: full-screen CarPlay (the index-named common layout, `pbw::patchCommonShape`, and CarPlay's full-screen state, so no split screen), knob tilts, touchpad; MOST turn-by-turn on the 6WA without a HUD (issue #40) |
 | BMW F30 | `ID5_1803-510-1749I Build 66` | v1.3.0 full install with scanned HMI addresses: full-screen CarPlay, knob tilts, rotation and touchpad; MOST HUD guidance and day/night effects; automatic fitting to a 126×77 buffer, visually verified without `hud_box` / `hud_hide` |
 
 Since 1.5.0 Build 66 is in the built-in table below, with exactly the addresses that scan found.

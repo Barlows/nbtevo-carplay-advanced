@@ -236,8 +236,9 @@ boot.sh (from /bin/start_screen.sh): path-manager links for the layout, carplay.
     from 1703's layout (`tdTime` = `tdOrigin` - 4, as the scan does) and only times the taps. The plugin logs the first `touch data`
     header, which confirms it in the car.
   - No `CARPLAY_FULLSCREEN` flag reads (no `ldrb [rN, #0x108]` in the activity). Its common layout names everything by index
-    (below); `pbw::patchCommon1607` (Barlows, PR #18; ghackt's 1.2.12 the same) widens it (`pbw 0, pbwBmw 3, ini 1`): full screen on a
-    BMW (tested in the F20), off on a MINI.
+    (below); `pbw::patchCommonShape` finds the literal 900 slot and the side-panel position by shape (Barlows' 1607 patch, PR #18;
+    the same matcher as 1703 Build 79's reference slot) and widens them (`pbw 0, pbwBmw 3, ini 1`): full screen on a BMW (tested in
+    the F20), off on a MINI.
   - `tests/test_builds.py` checks the tables without firmware, and with `CPA_HMI_1607` every 1607 value against the file.
 - **1903-490 Build 41** (`ID5_1903-490-1837J Build 41`, `NBTevo_ID5_1903_Release`, head unit `NBTevo_Q18491I`; 1.2.11, issues #9 / #10),
   from the stock HmiMain3D (`027cf939...`, attached to issue #10, with the car's install backup: layouts, carplay.ini, mm-ipod,
@@ -334,13 +335,14 @@ Three parts, all needed:
 **1607** (`ID5_1607-490-1610T Build 153`, BMW F20; 1.2.12, mapped and **tested in that car** by its owner, 8.8" 1280 x 480: CarPlay
 fills the screen, the picture complete, the side panel gone; parked, over two boots). Its common layout (202,554 bytes, sha256
 `ee50dd54...`) has the same widget language with the names as numeric indices: no `LT_State_CarPlay`, `IsCarPlayFullscreen`,
-`screenW` or `ContentPreview` strings. The CarPlay state is the only top-level state whose header is index 21238 (`0a 04 08 f6 a5
-01`); inside it the slot is `vec3(literal 900.0, defaultD 17357, eParam_WidgetHeight 8416)` and the side panel's position
-`vec3(smallScreenW 19001, 0.0, contentPreviewMB 17263)`, 1703's shapes. Only four states have a literal slot width (21234 = 819.0, A4A;
-21238 = 900.0; 21267 = 54.0; 21275 = 117.0); 900.0 is the design `smallScreenW`, unique in the file. `pbw::patchCommon1607` (`pbwBmw 3`):
-the width becomes 1440.0 in place (the fixed32 is written with memcpy after the rewrite, its original checked: `rewrite()` replaces only
-length-delimited values, and a `Rep` on it changes nothing), and the panel's reference becomes the literal 2000.0 (one byte longer,
-lengths recomputed) -> 202,555 bytes (`62ba4c59...` in the car). The MINI layout (17 KB) has no CarPlay state of this shape: `pbw 0`,
+`screenW` or `ContentPreview` strings. The CarPlay state is not named either, so `pbw::patchCommonShape` (`pbwBmw 3`) finds it by
+shape: the only vec3 whose first operand is the literal 900.0f (the design `smallScreenW`, unique in the file; only four states have a
+literal slot width at all: 21234 = 819.0 for A4A, 21238 = 900.0, 21267 = 54.0, 21275 = 117.0), and, in the state that holds it,
+exactly one side-panel position `vec3(reference x, 0.0f, reference)` (the 1607 file's is `vec3(smallScreenW 19001, 0.0,
+contentPreviewMB 17263)`, 1703's shape). The width becomes 1440.0 in place (the fixed32 is written with memcpy after the rewrite, its
+original checked: `rewrite()` replaces only length-delimited values, and a `Rep` on it changes nothing), and the panel's x reference
+becomes the literal 2000.0 (one byte longer, lengths recomputed) -> 202,555 bytes (`62ba4c59...` in the car). No name or state index
+is needed; two such slots, no panel, or a panel before the slot are refused. The MINI layout (17 KB) has no CarPlay state of this shape: `pbw 0`,
 a MINI of this build keeps the option off. Its `carplay.ini` (Version 1.09, `Model=F20-NBTEvo-0716`) has only the BMW sections
 900_540 and 800_480, which `iniwide.h` widens (`ini 1`; in the car the working copy became Width 1280, PhysicalWidth 208, dstw 1280),
 plus its own `[TouchScreen]` and a 4096 x 4096 `[TouchPadInput]` (the plugin's touchpad section replaces it in the working copy).
@@ -371,19 +373,20 @@ plus its own `[TouchScreen]` and a 4096 x 4096 `[TouchPadInput]` (the plugin's t
   names everything by index, as 1607's, and has no `IsCarPlayFullscreen`, but its CarPlay state has 1703 Build 139's shape: the slot is
   `vec3(ref smallScreenW, ref defaultD, ref eParam_WidgetHeight)` (indices 23606, 21653, 4272) and the panel sits at `vec3(ref
   smallScreenW, 0.0, ref contentPreviewMB)` (21540). The state is 26192 (A4A's 819 slot is 26188, +4 as on 1607; 54 at 26221, +33).
-  `check` printed it as "no LT_State_CarPlay"; now "CarPlay state by index (1703 Build 79 format)". `pbw::patchCommonRef` (`pbwBmw 4`)
-  finds the state by shape, not by header: exactly one slot `vec3(ref W [constant], ref [constant], ref [own])` in the file and, in its
-  state, exactly one position `vec3(ref W, literal 0, ref)`; W becomes the literal 1440.0 in the slot and 2000.0 in the panel (+2 bytes,
-  `1736eb5a...` in the car). A named layout cannot match (string references); a scanned build (`pbwBmw 2`) gets it when
+  `check` printed it as "no LT_State_CarPlay"; now "CarPlay state by index (1703 Build 79 format)". `pbw::patchCommonShape` (`pbwBmw 4`)
+  finds the state by shape, not by header: exactly one slot `vec3(W, ref [constant], ref [own])` in the file and, in its state, exactly
+  one position `vec3(ref W, literal 0, ref)` (W the same reference); W becomes the literal 1440.0 in the slot and 2000.0 in the panel
+  (+2 bytes, `1736eb5a...` in the car). The same function handles 1607's literal 900 slot. A named layout cannot match (string references); a scanned build (`pbwBmw 2`) gets it when
   `patchCommon1703` does not match. Tested in the car: full-width CarPlay with the split screen off; iDrive's split screen, when open,
   is drawn over CarPlay (its picture size is fixed per connection), and its thin tab stays at the right edge. The carplay.ini template has
   `[Screen]` 900 / 800 / 750 / 711; the working copy (Connectivity's) only 800, widened to 1280.
-- **1607**: no `LT_State_CarPlay` either — this build names things by index. The CarPlay state is the one whose header is 21238; its
-  slot is vec3(900.0, defaultD, eParam_WidgetHeight) and the panel sits at x `smallScreenW` (19001). `pbw::patchCommon1607` writes
-  1440.0 over the slot and replaces the panel's reference with the literal 2000 (+1 byte). `rewrite()` replaces only length-delimited
-  values, so the fixed32 float is memcpy'd in after the rewrite (as `patchFixed` does); doing both as `Rep`s silently leaves the width
-  unchanged. The MINI layout of this build has no CarPlay state of this shape, so `pbw 0` and a MINI keeps the option off. Tested in
-  the car (issue #8): 8.8" 1280 x 480, picture complete, panel gone.
+- **1607**: no `LT_State_CarPlay` either — this build names things by index. Its CarPlay state has no name at all, so
+  `pbw::patchCommonShape` finds it by shape: the only 900.0f slot and, in the same state, the side panel's position
+  `vec3(reference, 0.0, reference)`. It writes 1440.0 over the slot and replaces the panel's x reference with the literal 2000
+  (+1 byte). `rewrite()` replaces only length-delimited values, so the fixed32 float is memcpy'd in after the rewrite (as
+  `patchFixed` does); doing both as `Rep`s silently leaves the width unchanged. The MINI layout of this build has no CarPlay state
+  of this shape, so `pbw 0` and a MINI keeps the option off. Tested in the car (issue #8): 8.8" 1280 x 480, picture complete,
+  panel gone.
 - **Size** (`iniwide.h`, `Wide`): the BMW sections become 007_047_001's own full-width sections: `900_540` -> 1440 x 540
   (`PhysicalWidth=242`, `dstw=1440`), `800_480` -> 1280 x 480 (208, `dstw=1280`). Both widths are multiples of 16; the heights stay. The
   working copy is changed by the width its `[Screen]` has (900 / 800; anything else is the MINI's 1184), the template by the brand.
@@ -1020,7 +1023,7 @@ display layer does; it is now fitted to the HUD's width, `fitRoad` below).
 | NBTevo_ID5_1607_Release | `ID5_1607-490-1610T Build 153` (BMW F20, issue #8) | tilts, touchpad, zoom, HUD; full screen on its BMW common layout (900 -> 1440, panel off screen; tested in the car); mapped by hand (`scan none`); hashes and its own `libconn_carplay.so` (`bbdbae7d...`) and mm-ipod (`5dd2351b...`) from the contributor (ghackt); not tried in a car |
 | NBTevo_ID5_1811_Release | `ID5_1811-490-1827D Build 34` (BMW F32, PR #16) | all options; mapped by hand from the car's file (`scan none`); HUD and tilts tried in the car |
 | NBTevo_ID5_1803_Release | `ID5_1803-510-1749I Build 66` (006_016_002, BMW F30, issue #22) | all options; the car's own scan, with which the full install ran there |
-| NBTevo_ID5_1703_Release | `ID5_1703-490-1650HA Build 79` (NBTevo_K17052I, BMW F22, issue #40) | all options; the car's own scan (`745426de...`), with which the full install ran there; full screen by `pbw::patchCommonRef` (pbwBmw 4) |
+| NBTevo_ID5_1703_Release | `ID5_1703-490-1650HA Build 79` (NBTevo_K17052I, BMW F22, issue #40) | all options; the car's own scan (`745426de...`), with which the full install ran there; full screen by `pbw::patchCommonShape` (pbwBmw 4) |
 | NBTevo_ID5_1903_Release | `ID5_1903-490-1837J Build 41` (head unit `NBTevo_Q18491I`; BMW F25 X3 issue #9, BMW F36 issue #10) | 1.2.11: all options; hooks and tilts from the scan, the flag code (`kFsCode1903`) and the layout check (`hasFullscreenNamed`) by hand from the car's files; `libconn_carplay.so` and mm-ipod as 006 / 1703; not tried in a car in full mode |
 | NBTevo_ID5_1807_Release | `ID5_1807-490-1809H Build 29` (BMW F11 NBT Evo retrofit, 6WB with HUD; ghackt/Carplay-advanced-installer issue #2) | 1.3.7: all options; 006_017_006's code moved by 0x2f28, everything (hooks, tilts with "pressed" in r7, the seven flag words) found by the scan and checked by hand against the car's HmiMain3D (`5e74cde5...`; `CPA_HMI_1807` tests); its `libconn_carplay.so` hash was not reported, so its `supported_table` entry has no such row (matched by HmiMain3D alone); layouts and carplay.ini not seen (`pbw 1, pbwBmw 1, ini 1` as 006); not tried in a car in full mode 1.3.10: ghackt's phone app keeps its own hash list and chose HUD-only (st1ng issue #25); the HUD-only install now logs that the build is supported and the full command. 1.3.8's HUD fixes confirmed there (cluster and windscreen HUD show the directions) |
 
@@ -1141,7 +1144,7 @@ as an argument (macOS's sh brace-expands it inside `-c`).
 | `test_rghook_lanes.py` | `rghook.c` lane decoding into the routeguidance file; lane sets and maneuvers kept by index on a long route, the store full |
 | `test_rghook_link.py` | `rghook.c`'s `read()` / `write()` on a socket pair: the driver gets the stream in order with every route-guidance packet replaced, for reads down to 9 bytes and chunks down to 1; one longer than the hold buffer goes on as it is; packets written in pieces (header alone, header cut, 1-byte writes) and short transport writes leave renumbered and whole |
 | `test_builds.py` | `kBuilds` and `src/tilt_*.json` without firmware: the same 19 places and new code in every build, every branch lands where meant, the 1607 entry and its installer rows; with `CPA_HMI_1607` (the plain HmiMain3D of 1607 Build 153) every 1607 value against the file: tilt originals, hook entries, `CTouchData` loads, the controller send's call and proxy, the playback call; with `CPA_HMI_1903` (1903-490 Build 41) the 1903 entry the same way, the seven flag-code words included |
-| `test_layout.py` | `pbwpatch.h` and `iniwide.h`: synthetic layouts and carplay.ini files; with `CPA_LAYOUTS` (a folder with the package's files, e.g. IDEmu's `cache/bmw-layouts/<build>/...`) the real MINI and common layouts of both builds and carplay.ini, outputs pinned by SHA-256; `hasFullscreenNamed` on a synthetic 1903-like layout, and with `CPA_LAYOUTS/1903/...` the car's common layout of issue #10; `patchCommon1607` (1607, names as indices): synthetic CarPlay state widened (+1 byte, only that state, refused again), A4A's 819 slot / another panel index / two states refused, and with `CPA_LAYOUTS/1607/...` the car's file (`ee50dd54...` -> `62ba4c59...`) |
+| `test_layout.py` | `pbwpatch.h` and `iniwide.h`: synthetic layouts and carplay.ini files; with `CPA_LAYOUTS` (a folder with the package's files, e.g. IDEmu's `cache/bmw-layouts/<build>/...`) the real MINI and common layouts of both builds and carplay.ini, outputs pinned by SHA-256; `hasFullscreenNamed` on a synthetic 1903-like layout, and with `CPA_LAYOUTS/1903/...` the car's common layout of issue #10; `patchCommonShape`: synthetic CarPlay states of both forms (the literal 900 slot of 1607, the reference slot of 1703 Build 79) widened, each found with other indices too, refused again once wide; A4A's 819 slot / two slots / a slot without the panel / two panels / a panel before the slot / 1703 Build 139's named layout refused, and with `CPA_LAYOUTS/1607/...` the car's file (`ee50dd54...` -> `62ba4c59...`) |
 | `test_kombi.py` | `kombi.h` against a fake KOMBI on 127.0.0.1: headers, sequences, rejection, cookies, reconnect, probe, the clear's pid check, mappings, the lane row kept through a short gap and sent on its second tick; the street by width (the width table, USPS's list as ghackt sent it, each stage, exits on every exit maneuver, the ruler) |
 | `test_rgkombi.py` | `librghook-kombi` end to end: iAP2 messages in, KOMBI frames out, marker, switch off, left-over arrow, BMW-route yield (a log file in place of `sloginfo`), a route-state-0 gap kept and one over 8 s cleared, a maneuver's data waited for, `kombi_road_max` and `kombi_road_ruler` |
 | `test_rghook_reroute.py` | `rghook.c` (issue #9): the start marker skipped after a reroute, the distance in each unit, `keep_start_marker`, the cases left as before |

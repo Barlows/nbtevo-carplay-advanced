@@ -295,46 +295,6 @@ inline u32 patchCommon1703(const u8 *b, u32 n, u8 *out) {
   return m == n - kSlotLen1703 + sizeof kScreenW1703 - kPanelLen1703 + sizeof kPanelNew1703 ? m : 0;
 }
 
-// HMI ID5_1607-490-1610T Build 153 (BMW F20, issue #8): the common layout is an older format — no LT_State_CarPlay name, the names are
-// numeric indices. Its CarPlay state is the only one whose header is the index 21238; the "Table" slot is the literal 900.0 (the design
-// smallScreenW, the same 900 the car's carplay.ini uses), and the side panel sits at x = smallScreenW. As on 1703 the width becomes
-// the design screenW (1440, the whole screen; the 972 small screen keeps its width) and the panel moves to 2000. The state has one
-// slot and one panel position, and both patterns include their operands, so a match is also the check.
-// clang-format off
-static const u8 kState1607[] = { 0x0a,0x04,0x08,0xf6,0xa5,0x01 };              // header: LT_State_CarPlay (21238)
-static const u8 kSlot1607[] = {
-  0x08,0x15,0x10,0x02,0x10,0x02,0x10,0x02,                                      // vec3(float, float, float)
-  0x1a,0x0b,0x12,0x09,0x0a,0x07,0x2a,0x05,0x1d, 0x00,0x00,0x61,0x44,           // literal 900.0f
-  0x1a,0x0a,0x0a,0x04,0x08,0xcd,0x87,0x01,0x12,0x02,0x20,0x04 };               // defaultD (17357, constant)
-static const u8 kWide1607[4] = { 0x00,0x00,0xb4,0x44 };                        // 1440.0f
-static const u8 kPanel1607[] = {
-  0x08,0x15,0x10,0x02,0x10,0x02,0x10,0x02,                                      // vec3(float, float, float)
-  0x1a,0x0a,0x0a,0x04,0x08,0xb9,0x94,0x01,0x12,0x02,0x20,0x04,                  // ref smallScreenW (19001, constant)
-  0x1a,0x0b,0x12,0x09,0x0a,0x07,0x2a,0x05,0x1d, 0x00,0x00,0x00,0x00 };          // literal 0
-static const u8 kPanelNew1607[] = { 0x12,0x09,0x0a,0x07,0x2a,0x05,0x1d, 0x00,0x00,0xfa,0x44 };   // literal 2000.0f
-// clang-format on
-// out needs n + 64 bytes. Returns the new size (n + 1), 0 if it is not the expected layout (or already changed).
-inline u32 patchCommon1607(const u8 *b, u32 n, u8 *out) {
-  u32 s, e;
-  if (!stateRange(b, n, kState1607, sizeof kState1607, s, e))
-    return 0;
-  u32 w = findOnce(b + s, e - s, kSlot1607, sizeof kSlot1607),
-      p = findOnce(b + s, e - s, kPanel1607, sizeof kPanel1607);
-  if (!w || !p)
-    return 0;
-  Rep r = { s + p - 1 + 10, 10, kPanelNew1607, sizeof kPanelNew1607 };      // the smallScreenW ref
-  u32 m = rewrite(b, n, 0, &r, 1, out);
-  if (m != n + sizeof kPanelNew1607 - 10)
-    return 0;
-  u32 wo = s + w - 1 + 17;                                                  // the 900.0f operand
-  if (wo > s + p - 1)                                                       // after the panel? then its offset moved
-    return 0;
-  if (out[wo] != 0x00 || out[wo + 2] != 0x61 || out[wo + 3] != 0x44)        // still 900.0f
-    return 0;
-  memcpy(out + wo, kWide1607, 4);
-  return m;
-}
-
 // HMI ID5_1703-490-1650HA Build 79 (BMW F22, head unit NBTevo_K17052I, issue #40): the common layout names everything by index, as
 // 1607, but its CarPlay state has 1703 Build 139's shape: the slot is vec3(smallScreenW, defaultD, eParam_WidgetHeight) with the width a
 // reference (no literal 900, no IsCarPlayFullscreen), and the side panel's position is vec3(smallScreenW, 0, contentPreviewMB). The
@@ -420,9 +380,19 @@ inline bool hasFullscreenIndexed(const u8 *b, u32 n) {
   return slots == 1;
 }
 
-// out needs n + 64 bytes. Returns the new size (n + 2 in Build 79), 0 if it is not the expected layout (or already changed).
-inline u32 patchCommonRef(const u8 *b, u32 n, u8 *out) {
-  u32 slots = 0, ss = 0, se = 0, w = 0, wvs = 0, wvl = 0;
+// The 1607-490 Build 153 slot: the same vec3, its width the literal 900.0f (the design smallScreenW).
+// clang-format off
+static const u8 kSlot1607[] = {
+  0x1a,0x0b,0x12,0x09,0x0a,0x07,0x2a,0x05,0x1d, 0x00,0x00,0x61,0x44 };          // operand: literal 900.0f
+static const u8 kLit900[] = { 0x00,0x00,0x61,0x44 };
+// clang-format on
+// The CarPlay slot of the index-named common layouts, found by shape: vec3(width, ref defaultD [constant], ref own). The width is a
+// constant reference in 1703-490-1650HA Build 79 (issue #40) and the literal 900.0f in 1607-490 Build 153 (issue #8). In the state
+// that holds it, exactly one side-panel position vec3(ref x, literal 0, ref) (on Build 79 the same reference as the width). The width
+// becomes the literal 1440.0f and the panel's x the literal 2000.0f.
+// out needs n + 64 bytes. Returns the new size (n + 2 on Build 79, n + 1 on 1607), 0 if it is not that shape (or already changed).
+inline u32 patchCommonShape(const u8 *b, u32 n, u8 *out) {
+  u32 slots = 0, ss = 0, se = 0, w = 0, wvs = 0, wvl = 0, wlit = 0, wp = 0;
   for (u32 i = 0; i < n;) {  // the file: a list of field-1 messages (the states)
     u32 tag, len;
     if (!varint(b, n, i, tag) || tag != 0x0a || !varint(b, n, i, len) || len > n - i)
@@ -441,25 +411,53 @@ inline u32 patchCommonRef(const u8 *b, u32 n, u8 *out) {
         w = i0;
         wvs = v0;
         wvl = l0;
+        wlit = 0;
+        wp = p;
+      } else if (q + sizeof kSlot1607 <= e && sameBytes(b + q, kSlot1607, sizeof kSlot1607) &&
+                 refOperand(b, e, q + sizeof kSlot1607, i1, k1, v1, l1, q) && k1 == 4 &&
+                 refOperand(b, e, q, i2, k2, v2, l2, q) && k2 == 1) {
+        slots++;
+        ss = s;
+        se = e;
+        w = 0;
+        wvs = p + sizeof kVec3 + sizeof kSlot1607 - 4;  // the 900.0f float inside the operand
+        wvl = 4;
+        wlit = 1;
+        wp = p;
       }
     }
   }
   if (slots != 1)
     return 0;
-  u32 panels = 0, pvs = 0, pvl = 0;
+  u32 panels = 0, pvs = 0, pvl = 0, pp = 0;
   for (u32 p = ss; p + sizeof kVec3 <= se; p++) {
     if (!sameBytes(b + p, kVec3, sizeof kVec3))
       continue;
     u32 q = p + sizeof kVec3, i0, k0, v0, l0, i2, k2, v2, l2;
-    if (refOperand(b, se, q, i0, k0, v0, l0, q) && i0 == w && k0 == 4 && q + sizeof kLitZero <= se &&
-        sameBytes(b + q, kLitZero, sizeof kLitZero) && refOperand(b, se, q + sizeof kLitZero, i2, k2, v2, l2, q)) {
-      panels++;
-      pvs = v0;
-      pvl = l0;
-    }
+    if (!refOperand(b, se, q, i0, k0, v0, l0, q) || k0 != 4 || (!wlit && i0 != w))
+      continue;
+    if (q + sizeof kLitZero > se || !sameBytes(b + q, kLitZero, sizeof kLitZero) ||
+        !refOperand(b, se, q + sizeof kLitZero, i2, k2, v2, l2, q))
+      continue;
+    panels++;
+    pvs = v0;
+    pvl = l0;
+    pp = p;
   }
   if (panels != 1)
     return 0;
+  if (wlit) {  // a fixed32 cannot go through rewrite(): it is written after the panel's rewrite, if the panel comes after it
+    if (pp < wp)
+      return 0;
+    Rep r = { pvs, pvl, kPanelNew1703, sizeof kPanelNew1703 };
+    u32 m = rewrite(b, n, 0, &r, 1, out);
+    if (m != n - pvl + sizeof kPanelNew1703)
+      return 0;
+    if (!sameBytes(out + wvs, kLit900, 4))  // still 900.0f
+      return 0;
+    memcpy(out + wvs, kLit1440 + 7, 4);     // 1440.0f
+    return m;
+  }
   Rep r[2] = { { wvs, wvl, kLit1440, sizeof kLit1440 }, { pvs, pvl, kPanelNew1703, sizeof kPanelNew1703 } };
   u32 m = rewrite(b, n, 0, r, 2, out);
   return m == n - wvl + sizeof kLit1440 - pvl + sizeof kPanelNew1703 ? m : 0;

@@ -37,8 +37,7 @@ int main(int argc, char **argv) {  // mode in out
   if (!strcmp(k, "mini006")) m = pbw::patch(b, n, o);
   else if (!strcmp(k, "mini1703")) m = pbw::patchFixed(b, n, o);
   else if (!strcmp(k, "bmw1703")) m = pbw::patchCommon1703(b, n, o);
-  else if (!strcmp(k, "bmw1607")) m = pbw::patchCommon1607(b, n, o);
-  else if (!strcmp(k, "bmwref")) m = pbw::patchCommonRef(b, n, o);
+  else if (!strcmp(k, "bmw1607") || !strcmp(k, "bmwref")) m = pbw::patchCommonShape(b, n, o);  // one matcher, both forms
   else if (!strcmp(k, "bmw006")) return pbw::hasFullscreen006(b, n) ? 0 : 3;
   else if (!strcmp(k, "bmwnamed")) return pbw::hasFullscreenNamed(b, n) ? 0 : 3;
   else if (!strcmp(k, "bmwidx")) return pbw::hasFullscreenIndexed(b, n) ? 0 : 3;
@@ -275,9 +274,16 @@ class Layout(unittest.TestCase):
         self.assertIsNone(self.run_h('bmw1607', state_1607(ld(2, vi(1, 7)), id=21239)))   # no CarPlay state
         self.assertIsNone(self.run_h('bmw1607', bmw_carplay_1607() * 2))               # two CarPlay states
         self.assertIsNone(self.run_h('bmw1607', bmw_carplay_1607(slot_w=lit(819.0))))  # the A4A slot
-        self.assertIsNone(self.run_h('bmw1607', bmw_carplay_1607(panel_x=nref(19002))))  # panel elsewhere
         self.assertIsNone(self.run_h('bmw1607', b'\x0a\x05abc'))                       # not protobuf
         self.assertIsNotNone(self.run_h('bmw1607', bmw_carplay_1607()))
+        # the panel is what makes the state, its index is irrelevant; the slot alone, two panels or a panel before the slot are not
+        slot = vec3(lit(900.0), nref(17357), nref(8416, 1))
+        panel = vec3(nref(19001), lit(0), nref(17263))
+        self.assertEqual(self.run_h('bmw1607', bmw_carplay_1607(panel_x=nref(19002))),
+                         bmw_carplay_1607(slot_w=lit(1440.0), panel_x=lit(2000.0)))
+        self.assertIsNone(self.run_h('bmw1607', state_1607(ld(4, ld(1, ld(2, b'spec') + ld(2, slot))))))
+        self.assertIsNone(self.run_h('bmw1607', state_1607(ld(4, ld(1, ld(2, b'spec') + ld(2, slot + panel + panel))))))
+        self.assertIsNone(self.run_h('bmw1607', state_1607(ld(4, ld(1, ld(2, b'spec') + ld(2, panel + slot))))))
 
     def test_bmwref_synthetic(self):
         other = state_1607(ld(2, vi(1, 8)), id=26193)
@@ -295,13 +301,15 @@ class Layout(unittest.TestCase):
         self.assertIsNone(self.run_h('bmwref', a4a_ref()))                                   # no CarPlay state
         self.assertIsNone(self.run_h('bmwref', bmw_carplay_ref() * 2))                       # two CarPlay states
         self.assertIsNone(self.run_h('bmwref', bmw_carplay_ref(id=26192) + bmw_carplay_ref(id=26199, w=23607)))  # two slots
-        self.assertIsNone(self.run_h('bmwref', bmw_carplay_ref(panel_x=nref(23607))))        # panel at another reference
+        self.assertIsNone(self.run_h('bmwref', bmw_carplay_ref(panel_x=nref(23607))))        # panel not at the slot's reference
         self.assertIsNone(self.run_h('bmwref', bmw_carplay_ref(slot_h=nref(4272, 4))))       # no own height: not the slot
-        self.assertIsNone(self.run_h('bmwref', bmw_carplay_ref(slot_w=lit(900.0))))          # 1607's literal slot
-        self.assertIsNone(self.run_h('bmwref', bmw_carplay_1607()))                          # 1607's layout: patchCommon1607's
         self.assertIsNone(self.run_h('bmwref', bmw_carplay_1703()))                          # named (1703 Build 139): never
         self.assertIsNone(self.run_h('bmwref', b'\x0a\x05abc'))                              # not protobuf
-        self.assertIsNone(self.run_h('bmw1607', bmw_carplay_ref()))                          # and the other patches leave it
+        # one matcher: either form is found by the same code
+        self.assertEqual(self.run_h('bmwref', bmw_carplay_1607()),
+                         bmw_carplay_1607(slot_w=lit(1440.0), panel_x=lit(2000.0)))
+        self.assertEqual(self.run_h('bmw1607', bmw_carplay_ref()),
+                         bmw_carplay_ref(slot_w=lit(1440.0), panel_x=lit(2000.0)))
         self.assertIsNone(self.run_h('bmw1703', bmw_carplay_ref()))
 
     def test_bmw006_synthetic(self):
