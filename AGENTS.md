@@ -208,7 +208,8 @@ boot.sh (from /bin/start_screen.sh): path-manager links for the layout, carplay.
 - **`kBuilds`**: per build `touchFn`, `ctlSetFn`, `ctlProxy`, `playFn`, `playObj`, the `CTouchData` offsets, tilt words, fullscreen
   words, the MINI layout kind (`pbw`) and the ini flag. The BMW common layout has no per-build value: `pbw::commonForm` finds its
   CarPlay slot at every start (006's flag-keyed select, 1703 Build 139's named slot, 1703 Build 79's reference width, 1607's literal
-  width), so a scanned build needs no layout line in `build.tab` either.
+  width). A scanned build needs no layout line; `build.tab` still carries the scan's old `pbwBmw` line, which the plugin ignores
+  (the known builds' `scan` hashes were taken with it).
 
 | Build | `handleTouchInput` | controller send | track send | `CTouchData` list / time / origin |
 |---|---|---|---|---|

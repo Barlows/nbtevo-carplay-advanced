@@ -1468,7 +1468,8 @@ def synth_hmi(omit=(), twice=(), base=0x10000, pressed='8'):
     fs = all(p[1] in anchor for p in patches if p[0] == 'fs')
     tilt = all(p[1] in anchor for p in patches if p[0] == 'tilt')
     out = ['touchFn %x' % anchor['touch'], 'ctlSetFn %x' % calls['ctl'], 'ctlProxy 4e60', 'playFn %x' % calls['play'], 'playObj 52b0',
-           'tdFirst 10', 'tdEnd 14', 'tdTime 20', 'tdOrigin 24', 'pbw %d' % (1 if fs else 2), 'ini 1']
+           'tdFirst 10', 'tdEnd 14', 'tdTime 20', 'tdOrigin 24', 'pbw %d' % (1 if fs else 2),
+           'pbwBmw %d' % (1 if fs else 2), 'ini 1']
     for g, an, off, new, mode in patches:
         if (g == 'fs' and not fs) or (g == 'tilt' and not tilt):
             continue

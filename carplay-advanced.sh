@@ -359,7 +359,9 @@ hmi_scan() {
         printf "touchFn %x\nctlSetFn %x\nctlProxy %x\n", A["touch"], target(A["ctl"], W["ctl", 0]), rotimm(W["ctl", -14]) + rotimm(W["ctl", -10])
         printf "playFn %x\nplayObj %x\n", target(A["play"], W["play", 0]), rotimm(W["play", -2]) + rotimm(W["play", -1])
         printf "tdFirst %x\ntdEnd %x\ntdTime %x\ntdOrigin %x\n", imm12(W["tdfirst", 0]), imm12(W["tdend", 0]), to - 4, to
-        printf "pbw %d\nini 1\n", fs ? 1 : 2
+        # pbwBmw is the old scan layout kind: the plugin finds the common layout form at start and ignores this line, but the
+        # scan hashes of the known builds in supported_table were taken with it, so it stays for now
+        printf "pbw %d\npbwBmw %d\nini 1\n", fs ? 1 : 2, fs ? 1 : 2
         for (q = 1; q <= NQ; q++) {
             if ((QG[q] == "fs" && !fs) || (QG[q] == "tilt" && !tilt)) continue
             a = A[QA[q]] + QO[q]; o = word(QA[q], QO[q]); nw = QN[q]
