@@ -44,10 +44,13 @@ int main(int argc, char **argv) {  // mode in out
   else if (!strcmp(k, "ini")) m = ini::patch(b, n, o, true, false);
   else if (!strcmp(k, "inibmw")) m = ini::patch(b, n, o, true, false, true);
   else if (!strcmp(k, "conn")) m = ini::patchConn(b, n, o, true, false, 0, false, 0, &w);
-  if (!strcmp(k, "form")) {
+  if (!strcmp(k, "bmwplain")) {
     pbw::Slot sl;
-    static const char *const names[] = { "none", "select", "namedflag", "plain1703", "ref", "lit" };
-    printf("%s\n", names[pbw::commonForm(b, n, sl)]);
+    pbw::Form f = pbw::commonForm(b, n, sl);
+    m = f == pbw::kFsPlain1703 ? pbw::applyForm(b, n, sl, f, o) : 0;  // the detector's places, no second scan
+  } else if (!strcmp(k, "form")) {
+    pbw::Slot sl;
+    printf("%s\n", pbw::formName(pbw::commonForm(b, n, sl)));
     return 0;
   }
   if (!m) return 3;
@@ -280,6 +283,7 @@ class Layout(unittest.TestCase):
         self.assertEqual(out, want)
         self.assertEqual(len(out), len(src) - 14)
         decodes_fully(self, out)
+        self.assertEqual(self.run_h('bmwplain', src), out)                 # through the detector: the same write, no second scan
         self.assertIsNone(self.run_h('bmw1703', out))                       # already changed: refused
 
     def test_bmw1703_refuses_unexpected(self):
@@ -358,6 +362,16 @@ class Layout(unittest.TestCase):
         self.assertEqual(self.run_form(b'\x0a\x05abc'), 'none')
         self.assertEqual(self.run_form(bmw_carplay_1607() + bmw_carplay_ref()), 'none')   # two slots: ambiguous, refused
         self.assertEqual(self.run_form(bmw_carplay_1703() + bmw_carplay_namedflag()), 'none')  # two named CarPlay states
+        # precedence: 006's exact state+slot pattern wins over a shape-only slot elsewhere; two shape-only forms stay refused
+        def ix(i, kind):
+            return ld(1, vi(1, i)) + ld(2, vi(4, kind))
+        sel = ld(2, ld(5, vi(1, 18) + vi(2, 11) + vi(2, 2) + vi(2, 2) + ld(3, ix(2276, 0)) + ld(3, ix(4683, 4)) + ld(3, ix(25912, 4))))
+        idx_slot = ld(1, ld(1, vi(1, 28001)) + ld(4, ld(3, ld(2, ld(5, vi(1, 21) + vi(2, 2) + vi(2, 2) + vi(2, 2) +
+                                                                      ld(3, sel) + ld(3, ix(23831, 4)) + ld(3, ix(4399, 1)))))))
+        self.assertEqual(self.run_form(idx_slot), 'select')                # 1911-form alone
+        self.assertEqual(self.run_form(idx_slot + bmw_carplay_1607()), 'none')   # + a literal slot: ambiguous
+        self.assertEqual(self.run_form(idx_slot + bmw_carplay_ref()), 'none')    # + a reference slot: ambiguous
+        self.assertEqual(self.run_form(bmw_carplay_select() + bmw_carplay_1607()), 'select')  # 006 exact pattern wins
 
     def test_bmw006_synthetic(self):
         def ix(i, kind):

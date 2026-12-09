@@ -478,7 +478,7 @@ const Word kFsCode1607[] = {
 //                (tilt_1807.json). 006's CARPLAY_FULLSCREEN flag (+0x108, kFsCode1807). Its layouts and carplay.ini were not seen:
 //                pbw 1 as 006 (the layout is checked, nothing written if it is not keyed on IsCarPlayFullscreen), ini 1.
 //                Issue #59: its common layout (223,402 bytes, by index) was refused: 006's slot with its own indices, as on the
-//                PSdZData HMIs 1911 / 2103 / 2111, which pbw::hasFullscreenIndexed finds by shape
+//                PSdZData HMIs 1911 / 2103 / 2111, whose slot commonForm finds by shape (the select form)
 //                (iniwide.h only rewrites the narrow 900_540 / 800_480 sections and writes nothing if they are not there).
 //   1803i        ID5_1803-510-1749I Build 66 (NBTevo_N18032I, 006_016_002; BMW F30 335d, issue #22): the installer's HMI scan of the car's
 //                own HmiMain3D (sha256 084d0d32...), every value as the scan found it and as the full install ran in the car (full screen,
@@ -499,7 +499,8 @@ struct Build {
   const Word *tilt;
   u32 tiltN;
   const Word *fs;
-  u32 fsN;     // CARPLAY_FULLSCREEN flag reads forced on (1703 Build 79: CarPlay's full-screen state); 0 = nothing
+  u32 fsN;     // full-screen words: the CARPLAY_FULLSCREEN flag reads forced on, or (1607, 1703 Build 79) CarPlay's
+               // full-screen state word; 0 = nothing
   u32 pbw;     // MINI layout: 1 = pbw::patch (006, IsCarPlayFullscreen ?), 2 = pbw::patchFixed
   u32 ini;     // 1 = carplay.ini full width too (iniwide.h: 1184 on the MINI, 1440 / 1280 on a BMW); 0 = layout only
 };
@@ -1462,6 +1463,11 @@ bool fullscreenLayout() {
     close(fd);
     pbw::Slot sl;
     pbw::Form form = b && o && n < cap && !mini ? pbw::commonForm(b, n, sl) : pbw::kFsNone;
+    if (!mini) {
+      char fb[96];
+      snprintf(fb, sizeof fb, "CarPlayMenu: fullscreen: common layout form %s", pbw::formName(form));
+      logLine(fb);
+    }
     if (!mini && (form == pbw::kFsSelect || form == pbw::kFsNamedFlag)) {  // the HMI's own full-width slot: nothing to write
       bool have = g_build->fsN;
       free(b);
@@ -1481,7 +1487,7 @@ bool fullscreenLayout() {
       else if (form == pbw::kFsRef || form == pbw::kFsLit)
         m = pbw::applyForm(b, n, sl, form, o);
       else if (form == pbw::kFsPlain1703)
-        m = pbw::patchCommon1703(b, n, o);
+        m = pbw::applyForm(b, n, sl, form, o);  // the detector's places: no second scan
     }
     if (m) {
       int w = open(fs, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -1816,8 +1822,10 @@ void applyAtStart() {
   }  // the iPhone sends guidance (librghook) + drawing on the HUDTerminal (hud.h)
   if (g_options[OPT_FS].on && fsAvailable()) {
     fullscreenOn();  // the link goes away at a reboot: made again for the next HMI start
-    if (g_build->fsN)
+    if (g_build->fsN && g_fsOk)  // only with the wide layout in place (a flag-keyed form reports it through fsN itself)
       patchWords("carplay_fullscreen (no CARPLAY_FULLSCREEN coding needed)", g_build->fs, g_build->fsN);
+    else if (g_build->fsN)
+      logLine("CarPlayMenu: carplay_fullscreen: not applied (the wide layout is not in place)");
   } else if (g_options[OPT_FS].on)
     logLine("CarPlayMenu: fullscreen: not available on this HMI build");
   if (g_options[OPT_KNOB].on) {
@@ -1895,9 +1903,10 @@ bool toggle(int i) {
       fullscreenOn();
       return true;
     }  // logs why, the switch goes back to off
-    if (on)
-      fullscreenOn();
-    else
+    if (on) {
+      if (!fullscreenOn())
+        setOpt(OPT_FS, false);  // the layout form is not one this build can widen: the switch goes back off, as for a MINI pbw 0
+    } else
       fullscreenOff();
     iniApply();
   }
