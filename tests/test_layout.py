@@ -273,7 +273,10 @@ class Layout(unittest.TestCase):
     def test_bmw1607_refuses_unexpected(self):
         self.assertIsNone(self.run_h('bmw1607', state_1607(ld(2, vi(1, 7)), id=21239)))   # no CarPlay state
         self.assertIsNone(self.run_h('bmw1607', bmw_carplay_1607() * 2))               # two CarPlay states
-        self.assertIsNone(self.run_h('bmw1607', bmw_carplay_1607(slot_w=lit(819.0))))  # the A4A slot
+        self.assertIsNone(self.run_h('bmw1607', bmw_carplay_1607(slot_w=lit(0.0))))   # a literal 0 position, not a slot
+        self.assertIsNone(self.run_h('bmw1607', bmw_carplay_1607(slot_w=lit(819.0), slot_extra=nref(3499))))  # A4A: a constant height
+        self.assertEqual(self.run_h('bmw1607', bmw_carplay_1607(slot_w=lit(972.0))),  # another design width: same shape
+                         bmw_carplay_1607(slot_w=lit(1440.0), panel_x=lit(2000.0)))
         self.assertIsNone(self.run_h('bmw1607', b'\x0a\x05abc'))                       # not protobuf
         self.assertIsNotNone(self.run_h('bmw1607', bmw_carplay_1607()))
         # the panel is what makes the state, its index is irrelevant; the slot alone, two panels or a panel before the slot are not

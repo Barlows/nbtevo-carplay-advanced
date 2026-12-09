@@ -380,16 +380,15 @@ inline bool hasFullscreenIndexed(const u8 *b, u32 n) {
   return slots == 1;
 }
 
-// The 1607-490 Build 153 slot: the same vec3, its width the literal 900.0f (the design smallScreenW).
+// A literal operand (field 3 -> 2 -> 1 -> 5 -> fixed32): the width of a slot in the literal form.
 // clang-format off
-static const u8 kSlot1607[] = {
-  0x1a,0x0b,0x12,0x09,0x0a,0x07,0x2a,0x05,0x1d, 0x00,0x00,0x61,0x44 };          // operand: literal 900.0f
-static const u8 kLit900[] = { 0x00,0x00,0x61,0x44 };
+static const u8 kLitHdr[] = { 0x1a,0x0b,0x12,0x09,0x0a,0x07,0x2a,0x05,0x1d };   // the four bytes after it are the float
 // clang-format on
-// The CarPlay slot of the index-named common layouts, found by shape: vec3(width, ref defaultD [constant], ref own). The width is a
-// constant reference in 1703-490-1650HA Build 79 (issue #40) and the literal 900.0f in 1607-490 Build 153 (issue #8). In the state
-// that holds it, exactly one side-panel position vec3(ref x, literal 0, ref) (on Build 79 the same reference as the width). The width
-// becomes the literal 1440.0f and the panel's x the literal 2000.0f.
+// The CarPlay slot of the index-named common layouts, found by shape: vec3(width, ref defaultD [constant], ref own), the width
+// either a constant reference (1703-490-1650HA Build 79, issue #40) or a non-zero literal (1607-490 Build 153, issue #8; its value is
+// not checked, so another design width matches too). In the state that holds it, exactly one side-panel position
+// vec3(ref x, literal 0, ref) (on Build 79 the same reference as the width). The width becomes the literal 1440.0f and the panel's x
+// the literal 2000.0f.
 // out needs n + 64 bytes. Returns the new size (n + 2 on Build 79, n + 1 on 1607), 0 if it is not that shape (or already changed).
 inline u32 patchCommonShape(const u8 *b, u32 n, u8 *out) {
   u32 slots = 0, ss = 0, se = 0, w = 0, wvs = 0, wvl = 0, wlit = 0, wp = 0;
@@ -413,14 +412,15 @@ inline u32 patchCommonShape(const u8 *b, u32 n, u8 *out) {
         wvl = l0;
         wlit = 0;
         wp = p;
-      } else if (q + sizeof kSlot1607 <= e && sameBytes(b + q, kSlot1607, sizeof kSlot1607) &&
-                 refOperand(b, e, q + sizeof kSlot1607, i1, k1, v1, l1, q) && k1 == 4 &&
+      } else if (q + sizeof kLitHdr + 4 <= e && sameBytes(b + q, kLitHdr, sizeof kLitHdr) &&  // a literal width, not 0.0f
+                 (b[q + sizeof kLitHdr] | b[q + sizeof kLitHdr + 1] | b[q + sizeof kLitHdr + 2] | b[q + sizeof kLitHdr + 3]) &&
+                 refOperand(b, e, q + sizeof kLitHdr + 4, i1, k1, v1, l1, q) && k1 == 4 &&
                  refOperand(b, e, q, i2, k2, v2, l2, q) && k2 == 1) {
         slots++;
         ss = s;
         se = e;
         w = 0;
-        wvs = p + sizeof kVec3 + sizeof kSlot1607 - 4;  // the 900.0f float inside the operand
+        wvs = p + sizeof kVec3 + sizeof kLitHdr;  // the float inside the operand
         wvl = 4;
         wlit = 1;
         wp = p;
@@ -453,9 +453,7 @@ inline u32 patchCommonShape(const u8 *b, u32 n, u8 *out) {
     u32 m = rewrite(b, n, 0, &r, 1, out);
     if (m != n - pvl + sizeof kPanelNew1703)
       return 0;
-    if (!sameBytes(out + wvs, kLit900, 4))  // still 900.0f
-      return 0;
-    memcpy(out + wvs, kLit1440 + 7, 4);     // 1440.0f
+    memcpy(out + wvs, kLit1440 + 7, 4);  // 1440.0f
     return m;
   }
   Rep r[2] = { { wvs, wvl, kLit1440, sizeof kLit1440 }, { pvs, pvl, kPanelNew1703, sizeof kPanelNew1703 } };
