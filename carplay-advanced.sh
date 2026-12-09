@@ -921,19 +921,19 @@ $(grep -v '^hmi ' "$WORK/build.tab")"
             n_lit=$(printf '%s' "$lf_hex" | grep -Eo "$lf_lit" | grep -v '1d00000000' | wc -l | tr -d ' ')
             n_ref=$(printf '%s' "$lf_hex" | grep -Eo "$lf_ref" | wc -l | tr -d ' ')
             n_sel=$(printf '%s' "$lf_hex" | grep -Eo "$lf_sel" | wc -l | tr -d ' ')
+            lf_match=$(printf '%s' "$lf_hex" | grep -Eo "$lf_lit" | grep -v '1d00000000' || true)
             lf_wide=no; lf_1440=no
             printf '%s' "$lf_hex" | grep -q '1a0b12090a072a051d0000fa44' && lf_wide=yes
-            printf '%s' "$lf_hex" | grep -q '1d0000b444' && lf_1440=yes
+            case "$lf_match" in *1d0000b444*) lf_1440=yes ;; esac
             lf_hex=
-            if [ "$n_sel" = 1 ]; then
+            # the same precedence as the plugin's detector: a flag-keyed slot only when it is the only candidate
+            if [ "$n_sel" = 1 ] && [ "$n_lit" = 0 ] && [ "$n_ref" = 0 ]; then
                 lf_idx=flagidx
-            elif [ "$n_sel" -gt 1 ]; then
+            elif [ "$n_sel" -gt 0 ] || [ "$n_lit" -gt 1 ] || [ "$n_ref" -gt 1 ] || { [ "$n_lit" -ge 1 ] && [ "$n_ref" -ge 1 ]; }; then
                 lf_idx=ambiguous
             elif [ "$n_lit" = 1 ]; then
                 if [ "$lf_wide" = yes ] && [ "$lf_1440" = yes ]; then lf_idx=litwide; else lf_idx=lit; fi
-            elif [ "$n_lit" -gt 1 ]; then
-                lf_idx=ambiguous
-            elif [ "$n_ref" -ge 1 ]; then
+            elif [ "$n_ref" = 1 ]; then
                 lf_idx=ref
             else
                 lf_idx=none

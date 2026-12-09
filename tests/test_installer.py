@@ -1104,6 +1104,12 @@ class FromComputerTest(Base):
         self.p['LAYOUT_COMMON_ID5'].write_bytes(b'\x0a\x10head..' + slot + b'..' + slot + b'tail')
         out = self.computer('check')
         self.assertIn('CarPlay slots by shape: more than one candidate', out)     # two such slots: not recognised
+        # a literal slot and a select slot in one file: ambiguous in the plugin (commonForm), so check says so too
+        lit = bytes.fromhex('08151002100210021a0b12090a072a051d000061441a0a0a0408cd8701120220041a090a0308a02012022001')
+        self.p['LAYOUT_COMMON_ID5'].write_bytes(b'\x0a\x10head..' + lit + b'..' + slot + b'tail')
+        out = self.computer('check')
+        self.assertIn('CarPlay slots by shape: more than one candidate', out)
+        self.assertNotIn('(the flag widens it)', out)
 
     def mapped_by_hand(self):
         # a known build the HMI scan's patterns do not cover and without Full-screen CarPlay (as ID5_1607-490-1610T Build 153)
