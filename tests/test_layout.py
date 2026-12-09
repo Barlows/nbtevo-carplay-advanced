@@ -44,6 +44,12 @@ int main(int argc, char **argv) {  // mode in out
   else if (!strcmp(k, "ini")) m = ini::patch(b, n, o, true, false);
   else if (!strcmp(k, "inibmw")) m = ini::patch(b, n, o, true, false, true);
   else if (!strcmp(k, "conn")) m = ini::patchConn(b, n, o, true, false, 0, false, 0, &w);
+  if (!strcmp(k, "form")) {
+    pbw::Slot sl;
+    static const char *const names[] = { "none", "select", "namedflag", "plain1703", "ref", "lit" };
+    printf("%s\n", names[pbw::commonForm(b, n, sl)]);
+    return 0;
+  }
   if (!m) return 3;
   f = fopen(argv[3], "wb");
   fwrite(o, 1, m, f);
@@ -207,6 +213,24 @@ def a4a_ref():                  # Build 79's A4A state: a literal 819 slot, its 
     return state_1607(ld(4, ld(1, ld(2, b'spec') + ld(2, body))), id=26188)
 
 
+
+# the other index-named CarPlay forms, for commonForm()
+def bmw_carplay_select():
+    def ix(i, kind):
+        return ld(1, vi(1, i)) + ld(2, vi(4, kind))
+    sel = ld(2, ld(5, vi(1, 18) + vi(2, 11) + vi(2, 2) + vi(2, 2) + ld(3, ix(2243, 0)) + ld(3, ix(4631, 4)) + ld(3, ix(25094, 4))))
+    slot = vi(1, 21) + vi(2, 2) + vi(2, 2) + vi(2, 2) + ld(3, sel) + ld(3, ix(23046, 4)) + ld(3, ix(4353, 1))
+    return ld(1, ld(1, vi(1, 27810)) + ld(4, ld(3, ld(2, ld(5, slot)))))
+
+
+def bmw_carplay_namedflag():
+    slot = widget('Table', vec3(ld(2, ld(5, vi(1, 18) + vi(2, 11) + vi(2, 2) + vi(2, 2) +
+                                                   ld(3, ref('IsCarPlayFullscreen', 0)) + ld(3, ref('screenW', 4)) +
+                                                   ld(3, ref('smallScreenW', 4)))),
+                             ref('defaultD', 4), ref('eParam_WidgetHeight', 1)),
+                  vec3(lit(0), lit(0), lit(0)))
+    return state('LT_State_CarPlay', ld(4, ld(1, ld(2, b'spec') + ld(2, slot))))
+
 def other_state_1703():         # another state with the same side-panel position: only the CarPlay state may change
     panel = widget('ContentPreview', vec3(ref('contentPreviewW', 4), ref('defaultD', 4), ref('contentPreviewH', 4)),
                    vec3(ref('smallScreenW', 4), lit(0), ref('contentPreviewMB', 4)))
@@ -228,6 +252,13 @@ class Layout(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.tmp.cleanup()
+
+    def run_form(self, data):
+        src = self.d / 'in-form'
+        src.write_bytes(data)
+        r = subprocess.run([str(self.exe), 'form', str(src), str(self.d / 'out-form')], capture_output=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.decode().strip()
 
     def run_h(self, mode, data):
         src = self.d / ('in-' + mode)
@@ -314,6 +345,19 @@ class Layout(unittest.TestCase):
         self.assertEqual(self.run_h('bmw1607', bmw_carplay_ref()),
                          bmw_carplay_ref(slot_w=lit(1440.0), panel_x=lit(2000.0)))
         self.assertIsNone(self.run_h('bmw1703', bmw_carplay_ref()))
+
+
+    def test_common_form_of_each_shape(self):
+        """commonForm() is the plugin's dispatcher: the same file decides the action, not the build table."""
+        self.assertEqual(self.run_form(bmw_carplay_1607()), 'lit')
+        self.assertEqual(self.run_form(bmw_carplay_ref()), 'ref')
+        self.assertEqual(self.run_form(bmw_carplay_1703()), 'plain1703')
+        self.assertEqual(self.run_form(bmw_carplay_namedflag()), 'namedflag')
+        self.assertEqual(self.run_form(bmw_carplay_select()), 'select')
+        self.assertEqual(self.run_form(a4a_ref()), 'none')
+        self.assertEqual(self.run_form(b'\x0a\x05abc'), 'none')
+        self.assertEqual(self.run_form(bmw_carplay_1607() + bmw_carplay_ref()), 'none')   # two slots: ambiguous, refused
+        self.assertEqual(self.run_form(bmw_carplay_1703() + bmw_carplay_namedflag()), 'none')  # two named CarPlay states
 
     def test_bmw006_synthetic(self):
         def ix(i, kind):
@@ -450,6 +494,7 @@ class Layout(unittest.TestCase):
                     break
         if src is None:
             self.skipTest('the 1607 common layout is not under CPA_LAYOUTS')
+        self.assertEqual(self.run_form(src), 'lit')                        # the detector names it on the real file too
         out = self.run_h('bmw1607', src)
         self.assertEqual(len(out), len(src) + 1)
         decodes_fully(self, out)

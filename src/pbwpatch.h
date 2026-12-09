@@ -334,15 +334,16 @@ inline bool sameBytes(const u8 *a, const u8 *b, u32 n) {
       return false;
   return true;
 }
-// HMI 1807-490 Build 29 (issue #59) and the HMIs of PSdZData's NBT Evo SWFL 007_001_016 (1911-490-1922A Build 22), 007_030_001
-// (2103-520-2051A Build 37) and 007_039_008 (2111-540-2142A Build 28): names by index and the CarPlay slot keyed on
-// IsCarPlayFullscreen, both as on 006_017_006, but every name index is the build's own (1911: 2276 / 4683 / 25912 / 23831 / 4399),
-// so hasFullscreen006, which matches 006's indices, refuses them. Found by shape instead: exactly one slot in the whole file
-//   vec3(select(ref own, ref constant, ref constant), ref constant, ref own)
-// that is 006's "vec3(IsCarPlayFullscreen ? screenW : smallScreenW, defaultD, eParam_WidgetHeight)". Nothing is written: the flag
-// the plugin forces on is all it takes. Named layouts never match (their references are strings: hasFullscreenNamed).
+// The three index-named forms of the CarPlay slot, found by shape in one pass, and the named ones by their patterns:
+//   select   vec3(IsCarPlayFullscreen ? screenW : smallScreenW, defaultD, own)  -> nothing to write, the flag code does it
+//            (006, and 1807 / 1911 / 2103 / 2111 with their own indices)
+//   ref      vec3(ref W [constant], ref [constant], ref own)                    -> 1703-490-1650HA Build 79
+//   literal  vec3(non-zero literal, ref [constant], ref own)                    -> 1607-490 Build 153; the value is not checked
+// The named layouts (LT_State_CarPlay with string references) are found by their byte patterns: hasFullscreenNamed (keyed on
+// IsCarPlayFullscreen, nothing to write) or hasPlain1703 (1703 Build 139's slot, patched).
 // clang-format off
 static const u8 kSelect3[] = { 0x08,0x12,0x10,0x0b,0x10,0x02,0x10,0x02 };         // select(bool, float, float)
+static const u8 kLitHdr[] = { 0x1a,0x0b,0x12,0x09,0x0a,0x07,0x2a,0x05,0x1d };    // a literal operand; the four bytes after are the float
 // clang-format on
 // The operand at b[p] as "select(ref own, ref constant, ref constant)" (1a <len> 12 <len> 2a <len> select, three references,
 // nothing else); next is the byte after it.
@@ -367,44 +368,40 @@ inline bool selectOperand(const u8 *b, u32 e, u32 p, u32 &next) {
   next = oe;
   return true;
 }
-inline bool hasFullscreenIndexed(const u8 *b, u32 n) {
-  u32 slots = 0;
-  for (u32 p = 0; p + sizeof kVec3 <= n; p++) {
-    if (!sameBytes(b + p, kVec3, sizeof kVec3))
-      continue;
-    u32 q = p + sizeof kVec3, i1, k1, v1, l1, i2, k2, v2, l2;
-    if (selectOperand(b, n, q, q) && refOperand(b, n, q, i1, k1, v1, l1, q) && k1 == 4 && refOperand(b, n, q, i2, k2, v2, l2, q) &&
-        k2 == 1)
-      slots++;
-  }
-  return slots == 1;
-}
 
-// A literal operand (field 3 -> 2 -> 1 -> 5 -> fixed32): the width of a slot in the literal form.
-// clang-format off
-static const u8 kLitHdr[] = { 0x1a,0x0b,0x12,0x09,0x0a,0x07,0x2a,0x05,0x1d };   // the four bytes after it are the float
-// clang-format on
-// The CarPlay slot of the index-named common layouts, found by shape: vec3(width, ref defaultD [constant], ref own), the width
-// either a constant reference (1703-490-1650HA Build 79, issue #40) or a non-zero literal (1607-490 Build 153, issue #8; its value is
-// not checked, so another design width matches too). In the state that holds it, exactly one side-panel position
-// vec3(ref x, literal 0, ref) (on Build 79 the same reference as the width). The width becomes the literal 1440.0f and the panel's x
-// the literal 2000.0f.
-// out needs n + 64 bytes. Returns the new size (n + 2 on Build 79, n + 1 on 1607), 0 if it is not that shape (or already changed).
-inline u32 patchCommonShape(const u8 *b, u32 n, u8 *out) {
-  u32 slots = 0, ss = 0, se = 0, w = 0, wvs = 0, wvl = 0, wlit = 0, wp = 0;
-  for (u32 i = 0; i < n;) {  // the file: a list of field-1 messages (the states)
+enum Form { kFsNone, kFsSelect, kFsNamedFlag, kFsPlain1703, kFsRef, kFsLit };
+
+// Where the slot and its side panel are, so that applyForm() can patch without scanning again.
+struct Slot {
+  u32 s, e;      // the state
+  u32 wvs, wvl;  // the width value: a reference's body, or a literal's four bytes
+  u32 pvs, pvl;  // the panel's x, a reference's body
+  u32 wp, pp;    // the slot's and the panel's vec3 offsets (the literal is written only if it comes first)
+};
+
+// The index-named slot: one pass over the file's states (repeated field 1). A select slot is the form when exactly one exists and
+// no reference/literal slot does; a reference or literal slot must be unique and have exactly one side panel in its state (for a
+// reference width the panel's x is the same reference).
+inline Form findIndexForm(const u8 *b, u32 n, Slot &sl) {
+  u32 selects = 0, slots = 0, ss = 0, se = 0, w = 0, wvs = 0, wvl = 0, wlit = 0, wp = 0;
+  Form form = kFsNone;
+  for (u32 i = 0; i < n;) {
     u32 tag, len;
     if (!varint(b, n, i, tag) || tag != 0x0a || !varint(b, n, i, len) || len > n - i)
-      return 0;
+      return kFsNone;
     u32 s = i, e = i + len;
     i = e;
     for (u32 p = s; p + sizeof kVec3 <= e; p++) {
       if (!sameBytes(b + p, kVec3, sizeof kVec3))
         continue;
       u32 q = p + sizeof kVec3, i0, k0, v0, l0, i1, k1, v1, l1, i2, k2, v2, l2;
-      if (refOperand(b, e, q, i0, k0, v0, l0, q) && k0 == 4 && refOperand(b, e, q, i1, k1, v1, l1, q) && k1 == 4 &&
+      if (selectOperand(b, e, q, q) && refOperand(b, e, q, i1, k1, v1, l1, q) && k1 == 4 &&
           refOperand(b, e, q, i2, k2, v2, l2, q) && k2 == 1) {
+        selects++;
+      } else if (refOperand(b, e, q, i0, k0, v0, l0, q) && k0 == 4 && refOperand(b, e, q, i1, k1, v1, l1, q) && k1 == 4 &&
+                 refOperand(b, e, q, i2, k2, v2, l2, q) && k2 == 1) {
         slots++;
+        form = kFsRef;
         ss = s;
         se = e;
         w = i0;
@@ -417,18 +414,21 @@ inline u32 patchCommonShape(const u8 *b, u32 n, u8 *out) {
                  refOperand(b, e, q + sizeof kLitHdr + 4, i1, k1, v1, l1, q) && k1 == 4 &&
                  refOperand(b, e, q, i2, k2, v2, l2, q) && k2 == 1) {
         slots++;
+        form = kFsLit;
         ss = s;
         se = e;
         w = 0;
-        wvs = p + sizeof kVec3 + sizeof kLitHdr;  // the float inside the operand
+        wvs = p + sizeof kVec3 + sizeof kLitHdr;
         wvl = 4;
         wlit = 1;
         wp = p;
       }
     }
   }
-  if (slots != 1)
-    return 0;
+  if (selects == 1 && slots == 0)
+    return kFsSelect;
+  if (selects != 0 || slots != 1)
+    return kFsNone;
   u32 panels = 0, pvs = 0, pvl = 0, pp = 0;
   for (u32 p = ss; p + sizeof kVec3 <= se; p++) {
     if (!sameBytes(b + p, kVec3, sizeof kVec3))
@@ -444,21 +444,63 @@ inline u32 patchCommonShape(const u8 *b, u32 n, u8 *out) {
     pvl = l0;
     pp = p;
   }
-  if (panels != 1)
-    return 0;
-  if (wlit) {  // a fixed32 cannot go through rewrite(): it is written after the panel's rewrite, if the panel comes after it
-    if (pp < wp)
-      return 0;
-    Rep r = { pvs, pvl, kPanelNew1703, sizeof kPanelNew1703 };
+  if (panels != 1 || (wlit && pp < wp))
+    return kFsNone;
+  sl.s = ss;
+  sl.e = se;
+  sl.wvs = wvs;
+  sl.wvl = wvl;
+  sl.pvs = pvs;
+  sl.pvl = pvl;
+  sl.wp = wp;
+  sl.pp = pp;
+  return form;
+}
+inline bool hasFullscreenIndexed(const u8 *b, u32 n) {
+  Slot sl;
+  return findIndexForm(b, n, sl) == kFsSelect;
+}
+// The write for the reference and literal forms: the width becomes the literal 1440.0f, the panel's x the literal 2000.0f.
+// out needs n + 64 bytes. 0 if the form is not one of those or the file does not decode.
+inline u32 applyForm(const u8 *b, u32 n, const Slot &sl, Form f, u8 *out) {
+  if (f == kFsLit) {  // a fixed32 cannot go through rewrite(): it is written after the panel's rewrite, which comes after it
+    Rep r = { sl.pvs, sl.pvl, kPanelNew1703, sizeof kPanelNew1703 };
     u32 m = rewrite(b, n, 0, &r, 1, out);
-    if (m != n - pvl + sizeof kPanelNew1703)
+    if (m != n - sl.pvl + sizeof kPanelNew1703)
       return 0;
-    memcpy(out + wvs, kLit1440 + 7, 4);  // 1440.0f
+    memcpy(out + sl.wvs, kLit1440 + 7, 4);  // 1440.0f
     return m;
   }
-  Rep r[2] = { { wvs, wvl, kLit1440, sizeof kLit1440 }, { pvs, pvl, kPanelNew1703, sizeof kPanelNew1703 } };
-  u32 m = rewrite(b, n, 0, r, 2, out);
-  return m == n - wvl + sizeof kLit1440 - pvl + sizeof kPanelNew1703 ? m : 0;
+  if (f == kFsRef) {
+    Rep r[2] = { { sl.wvs, sl.wvl, kLit1440, sizeof kLit1440 }, { sl.pvs, sl.pvl, kPanelNew1703, sizeof kPanelNew1703 } };
+    u32 m = rewrite(b, n, 0, r, 2, out);
+    return m == n - sl.wvl + sizeof kLit1440 - sl.pvl + sizeof kPanelNew1703 ? m : 0;
+  }
+  return 0;
+}
+// The reference or literal slot alone (the tests and any caller that wants only that).
+inline u32 patchCommonShape(const u8 *b, u32 n, u8 *out) {
+  Slot sl;
+  Form f = findIndexForm(b, n, sl);
+  return f == kFsRef || f == kFsLit ? applyForm(b, n, sl, f, out) : 0;
+}
+// 1703 Build 139's slot (names), without writing: state LT_State_CarPlay and a unique slot and panel in it.
+inline bool hasPlain1703(const u8 *b, u32 n) {
+  u32 s, e;
+  return stateRange(b, n, kState1703, sizeof kState1703, s, e) &&
+         findOnce(b + s, e - s, kSlotCommon1703, sizeof kSlotCommon1703) &&
+         findOnce(b + s, e - s, kPanel1703, sizeof kPanel1703);
+}
+// Which form the common (BMW) layout has, independent of the HMI build. Slot is set for the index-named forms.
+inline Form commonForm(const u8 *b, u32 n, Slot &sl) {
+  Form f = findIndexForm(b, n, sl);
+  if (f != kFsNone)
+    return f;
+  if (hasFullscreenNamed(b, n))
+    return kFsNamedFlag;
+  if (hasPlain1703(b, n))
+    return kFsPlain1703;
+  return kFsNone;
 }
 
 }  // namespace pbw

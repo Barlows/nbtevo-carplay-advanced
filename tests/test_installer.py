@@ -1076,19 +1076,21 @@ class FromComputerTest(Base):
         self.assert_read_only()
         self.assertIn('Known build  TEST_006', out)
         self.assertIn("Known build TEST_006: the plugin's Full-screen CarPlay option", out)
-        self.assertIn('no LT_State_CarPlay', out)                                   # the made-up common layout of the tests
+        self.assertIn('no CarPlay slot found', out)                                 # the made-up common layout of the tests
 
     def test_check_layout_by_index_1607(self):
-        """1607-490 Build 153 names its states by index (no LT_State_CarPlay string): check recognises its CarPlay state (21238) and
-        whether the plugin's copy is already wide, instead of saying CarPlay's place comes from another layout."""
-        head = bytes.fromhex('0a0408f6a501')
-        slot = '08151002100210021a0b12090a072a051d0000%s1a0a0a0408cd870112022004'
-        for width, want in (('6144', 'CarPlay state by index (1607 format) with a fixed width'),
-                            ('b444', 'CarPlay state by index (1607 format), already full width')):
-            self.p['LAYOUT_COMMON_ID5'].write_bytes(b'\x0a\x10' + head + b'..' + bytes.fromhex(slot % width) + b'tail')
+        """1607-490 Build 153 names its states by index (no LT_State_CarPlay string). check finds the CarPlay slot by shape (a
+        literal width with a reference height and the side panel), not by the state's index, and says whether it is already wide."""
+        slot = '08151002100210021a0b12090a072a051d0000%s1a0a0a0408cd870112022004' + \
+               '1a090a0308a02012022001'
+        panel = '08151002100210021a0a0a0408b99401120220041a0b12090a072a051d000000001a0a0a0408ef860112022004'
+        wide_panel = '0815100210021002' + '1a0b12090a072a051d0000fa44' + '1a0b12090a072a051d00000000' + '1a0a0a0408ef860112022004'
+        for width, pan, want in (('6144', panel, 'CarPlay slot by shape: a literal width, the plugin widens it'),
+                                 ('b444', wide_panel, 'CarPlay slot by shape: literal width, already full width (1440)')):
+            self.p['LAYOUT_COMMON_ID5'].write_bytes(b'\x0a\x10head..' + bytes.fromhex(slot % width + pan) + b'tail')
             out = self.computer('check')
             self.assertIn(want, out)
-            self.assertNotIn('no LT_State_CarPlay', out)
+            self.assertNotIn('no CarPlay slot found', out)
 
     def test_check_layout_by_index_keyed(self):
         """1807-490 Build 29 (issue #59) and the 1911 / 2103 / 2111 HMIs: states by index, 006's slot keyed on IsCarPlayFullscreen
@@ -1097,12 +1099,11 @@ class FromComputerTest(Base):
                              'b8ca01120220041a0a0a040897ba01120220041a090a0308af2212022001')
         self.p['LAYOUT_COMMON_ID5'].write_bytes(b'\x0a\x10head..' + slot + b'tail')
         out = self.computer('check')
-        self.assertIn('CarPlay state by index (006 format) keyed on IsCarPlayFullscreen', out)
-        self.assertNotIn('no LT_State_CarPlay', out)
+        self.assertIn("CarPlay slot by shape: 006's IsCarPlayFullscreen slot (the flag widens it)", out)
+        self.assertNotIn('no CarPlay slot found', out)
         self.p['LAYOUT_COMMON_ID5'].write_bytes(b'\x0a\x10head..' + slot + b'..' + slot + b'tail')
         out = self.computer('check')
-        self.assertNotIn('(006 format)', out)                                     # two such slots: not recognised
-        self.assertIn('no LT_State_CarPlay', out)
+        self.assertIn('CarPlay slots by shape: more than one candidate', out)     # two such slots: not recognised
 
     def mapped_by_hand(self):
         # a known build the HMI scan's patterns do not cover and without Full-screen CarPlay (as ID5_1607-490-1610T Build 153)
@@ -1467,7 +1468,7 @@ def synth_hmi(omit=(), twice=(), base=0x10000, pressed='8'):
     fs = all(p[1] in anchor for p in patches if p[0] == 'fs')
     tilt = all(p[1] in anchor for p in patches if p[0] == 'tilt')
     out = ['touchFn %x' % anchor['touch'], 'ctlSetFn %x' % calls['ctl'], 'ctlProxy 4e60', 'playFn %x' % calls['play'], 'playObj 52b0',
-           'tdFirst 10', 'tdEnd 14', 'tdTime 20', 'tdOrigin 24', 'pbw %d' % (1 if fs else 2), 'pbwBmw %d' % (1 if fs else 2), 'ini 1']
+           'tdFirst 10', 'tdEnd 14', 'tdTime 20', 'tdOrigin 24', 'pbw %d' % (1 if fs else 2), 'ini 1']
     for g, an, off, new, mode in patches:
         if (g == 'fs' and not fs) or (g == 'tilt' and not tilt):
             continue
@@ -1612,9 +1613,9 @@ class HmiScan1807Test(unittest.TestCase):
         out, _ = self.scan(path=os.environ['CPA_HMI_1807'])
         v = dict(l.split(' ', 1) for l in out if l and not l.startswith(('#', 'tilt ', 'fs ', 'hmi ')))
         self.assertEqual({k: v[k] for k in ('touchFn', 'ctlSetFn', 'ctlProxy', 'playFn', 'playObj', 'tdFirst', 'tdEnd', 'tdTime',
-                                            'tdOrigin', 'pbw', 'pbwBmw')},
+                                            'tdOrigin', 'pbw')},
                          dict(touchFn='43ef54', ctlSetFn='1fd9fe4', ctlProxy='4e60', playFn='1fd9f44', playObj='52b0', tdFirst='4',
-                              tdEnd='8', tdTime='14', tdOrigin='18', pbw='1', pbwBmw='1'))
+                              tdEnd='8', tdTime='14', tdOrigin='18', pbw='1'))
         tilt = [l.split()[1:] for l in out if l.startswith('tilt ')]
         words = json.loads((HERE / 'src' / 'tilt_1807.json').read_text())['words']
         self.assertEqual(tilt, [[w['addr'][2:], w['orig'], w['new']] for w in words])

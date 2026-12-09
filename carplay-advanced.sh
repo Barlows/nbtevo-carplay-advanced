@@ -133,7 +133,6 @@ ID5_1811-490-1827D_Build_34      scan                none
 ID5_1607-490-1610T_Build_153     HmiMain3D           0fa0e6e0de49235c02a8bcebca588dad18bd5eab512066ab44ed295a09ca3fbd
 ID5_1607-490-1610T_Build_153     libconn_carplay.so  bbdbae7df387c448a3eec9dd607f9e7b196b899039a0123e6299d5ad0fa96827
 ID5_1607-490-1610T_Build_153     scan                none
-ID5_1607-490-1610T_Build_153     fullscreen          pbw1607
 ID5_1903-490-1837J_Build_41      HmiMain3D           027cf939eb503cb55048fba575b4155d28acfaec62020d40d6ea1caa3204b8cf
 ID5_1903-490-1837J_Build_41      libconn_carplay.so  062a20f49fc4f4bab1a7e3b9a5910d12ba8e6b70895a434291c20d83ee0a5f85
 ID5_1903-490-1837J_Build_41      scan                4c4996307ff9e38024fb2904a3093124668f198715a68903704453531ec42532
@@ -360,7 +359,7 @@ hmi_scan() {
         printf "touchFn %x\nctlSetFn %x\nctlProxy %x\n", A["touch"], target(A["ctl"], W["ctl", 0]), rotimm(W["ctl", -14]) + rotimm(W["ctl", -10])
         printf "playFn %x\nplayObj %x\n", target(A["play"], W["play", 0]), rotimm(W["play", -2]) + rotimm(W["play", -1])
         printf "tdFirst %x\ntdEnd %x\ntdTime %x\ntdOrigin %x\n", imm12(W["tdfirst", 0]), imm12(W["tdend", 0]), to - 4, to
-        printf "pbw %d\npbwBmw %d\nini 1\n", fs ? 1 : 2, fs ? 1 : 2
+        printf "pbw %d\nini 1\n", fs ? 1 : 2
         for (q = 1; q <= NQ; q++) {
             if ((QG[q] == "fs" && !fs) || (QG[q] == "tilt" && !tilt)) continue
             a = A[QA[q]] + QO[q]; o = word(QA[q], QO[q]); nw = QN[q]
@@ -907,47 +906,50 @@ $(grep -v '^hmi ' "$WORK/build.tab")"
         omap "/bin/cat $2" < /dev/null > "$lf" 2>/dev/null || { row "$1 layout" "cannot be read: $2" >&2; return 0; }
         lk=
         if omap "/bin/ksh -c '[ -L $2 ]'" < /dev/null; then lk=' (linked by the plugin: its own copy)'; fi
-        # 1607-490 Build 153 names its states by index: its CarPlay state (21238) has the slot vec3(900, defaultD, ...), 1440 once
-        # pbw::patchCommon1607 has widened it (the plugin's copy)
+        # The plugin finds the common layout's CarPlay slot by shape at every start: vec3(literal, ref constant, ref own) with a
+        # side panel, vec3(ref, ref constant, ref own) (1703 Build 79), or 006's select (IsCarPlayFullscreen ? screenW :
+        # smallScreenW). Nothing here names a build or a state index: count the shapes the plugin's matcher counts.
         lf_idx=
         if ! grep LT_State_CarPlay "$lf" >/dev/null 2>&1; then
             lf_hex=$(od -An -v -tx1 "$lf" | tr -dc 0-9a-f)
-            case "$lf_hex" in
-                *0a0408f6a501*08151002100210021a0b12090a072a051d000061441a0a0a0408cd870112022004*) lf_idx=fixed ;;
-                *0a0408f6a501*08151002100210021a0b12090a072a051d0000b4441a0a0a0408cd870112022004*) lf_idx=wide ;;
-                *) lf_idx=none ;;
-            esac
-            # 1703-490-1650HA Build 79 names its states by index too, but its CarPlay slot is vec3(ref smallScreenW, ref defaultD,
-            # ref eParam_WidgetHeight): pbw::patchCommonRef; the plugin's copy has the literal 1440 there
-            if [ "$lf_idx" = none ]; then
-                if printf '%s' "$lf_hex" | grep -Eq '08151002100210021a0a0a0408[0-9a-f]{6}120220041a0a0a0408[0-9a-f]{6}120220041a090a0308[0-9a-f]{4}12022001'; then
-                    lf_idx=ref
-                elif printf '%s' "$lf_hex" | grep -Eq '08151002100210021a0b12090a072a051d0000b4441a0a0a0408[0-9a-f]{6}120220041a090a0308[0-9a-f]{4}12022001'; then
-                    lf_idx=refwide
-                fi
-            fi
-            # 1807-490 Build 29 (issue #59), 1911 / 2103 / 2111: 006's slot vec3(IsCarPlayFullscreen ? screenW : smallScreenW, defaultD,
-            # eParam_WidgetHeight) with the build's own name indices (pbw::hasFullscreenIndexed): exactly one in the file
-            if [ "$lf_idx" = none ]; then
-                lf_r='1a0[89a]0a0[234]08([0-9a-f]{2}){1,3}120220'
-                lf_n=$(printf '%s' "$lf_hex" | grep -Eo "08151002100210021a[0-9a-f]{2}12[0-9a-f]{2}2a[0-9a-f]{2}0812100b10021002${lf_r}00${lf_r}04${lf_r}04${lf_r}04${lf_r}01" | wc -l | tr -d ' ')
-                [ "$lf_n" = 1 ] && lf_idx=flagidx
-            fi
+            lf_lit='08151002100210021a0b12090a072a051d([0-9a-f]{2}){4}1a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}120220041a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}12022001'
+            lf_ref='08151002100210021a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}120220041a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}120220041a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}12022001'
+            lf_r='1a0[89a]0a0[234]08([0-9a-f]{2}){1,3}120220'
+            lf_sel="08151002100210021a[0-9a-f]{2}12[0-9a-f]{2}2a[0-9a-f]{2}0812100b10021002${lf_r}00${lf_r}04${lf_r}04${lf_r}04${lf_r}01"
+            n_lit=$(printf '%s' "$lf_hex" | grep -Eo "$lf_lit" | grep -v '1d00000000' | wc -l | tr -d ' ')
+            n_ref=$(printf '%s' "$lf_hex" | grep -Eo "$lf_ref" | wc -l | tr -d ' ')
+            n_sel=$(printf '%s' "$lf_hex" | grep -Eo "$lf_sel" | wc -l | tr -d ' ')
+            lf_wide=no; lf_1440=no
+            printf '%s' "$lf_hex" | grep -q '1a0b12090a072a051d0000fa44' && lf_wide=yes
+            printf '%s' "$lf_hex" | grep -q '1d0000b444' && lf_1440=yes
             lf_hex=
+            if [ "$n_sel" = 1 ]; then
+                lf_idx=flagidx
+            elif [ "$n_sel" -gt 1 ]; then
+                lf_idx=ambiguous
+            elif [ "$n_lit" = 1 ]; then
+                if [ "$lf_wide" = yes ] && [ "$lf_1440" = yes ]; then lf_idx=litwide; else lf_idx=lit; fi
+            elif [ "$n_lit" -gt 1 ]; then
+                lf_idx=ambiguous
+            elif [ "$n_ref" -ge 1 ]; then
+                lf_idx=ref
+            else
+                lf_idx=none
+            fi
         fi
-        if [ "$lf_idx" = fixed ]; then
-            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay state by index (1607 format) with a fixed width (no IsCarPlayFullscreen)$lk" >&2
-        elif [ "$lf_idx" = wide ]; then
-            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay state by index (1607 format), already full width$lk" >&2
+        if [ "$lf_idx" = lit ]; then
+            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay slot by shape: a literal width, the plugin widens it$lk" >&2
+        elif [ "$lf_idx" = litwide ]; then
+            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay slot by shape: literal width, already full width (1440)$lk" >&2
         elif [ "$lf_idx" = ref ]; then
-            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay state by index (1703 Build 79 format), slot width by reference$lk" >&2
-        elif [ "$lf_idx" = refwide ]; then
-            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay state by index (1703 Build 79 format), already full width$lk" >&2
+            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay slot by shape: width by reference, the plugin widens it$lk" >&2
         elif [ "$lf_idx" = flagidx ]; then
-            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay state by index (006 format) keyed on IsCarPlayFullscreen$lk" >&2
+            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay slot by shape: 006's IsCarPlayFullscreen slot (the flag widens it)$lk" >&2
             echo flag
+        elif [ "$lf_idx" = ambiguous ]; then
+            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay slots by shape: more than one candidate, nothing is written$lk" >&2
         elif [ "$lf_idx" = none ]; then
-            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, no LT_State_CarPlay (CarPlay's place comes from another layout)$lk" >&2
+            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, no CarPlay slot found (CarPlay's place comes from another layout)$lk" >&2
         elif grep IsCarPlayFullscreen "$lf" >/dev/null 2>&1; then
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, LT_State_CarPlay keyed on IsCarPlayFullscreen$lk" >&2
             echo flag

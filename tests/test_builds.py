@@ -23,7 +23,7 @@ TILTS = {name: json.loads((ROOT / 'src' / ('tilt_%s.json' % name)).read_text())[
 
 
 def kbuilds():
-    """kBuilds as {id: [touchFn, ctlSetFn, ctlProxy, playFn, playObj, tdFirst, tdEnd, tdTime, tdOrigin, tilt, fs, pbw, pbwBmw, ini]}."""
+    """kBuilds as {id: [touchFn, ctlSetFn, ctlProxy, playFn, playObj, tdFirst, tdEnd, tdTime, tdOrigin, tilt, fs, pbw, ini]}."""
     block = CPM[CPM.index('const Build kBuilds[] = {'):]
     block = block[:block.index('\n};')]
     out = {}
@@ -34,7 +34,7 @@ def kbuilds():
         f = [x.strip() for x in body.split(',') if x.strip()]
         nums = [int(x, 0) if re.match(r'^(0x)?[0-9a-f]+$', x) else x for x in f]
         # touchFn..tdOrigin (9), tilt, its count, fs, its count, pbw, pbwBmw, ini
-        out[name] = nums[:9] + [nums[9], nums[11], nums[13], nums[14], nums[15]]
+        out[name] = nums[:9] + [nums[9], nums[11], nums[13], nums[14]]
     return out
 
 
@@ -93,7 +93,7 @@ class TiltTables(unittest.TestCase):
                                   'ID5_1803-510-1749I Build 66', 'ID5_1703-490-1650HA Build 79'})
         e = b['ID5_1607-490-1610T Build 153']
         self.assertEqual(e[:9], [0x8b4d24, 0x1ec2a24, 0x4d64, 0x1ec2984, 0x51b4, 8, 0xc, 0x18, 0x1c])
-        self.assertEqual(e[9:], ['kTilt1607', 'kFsCode1607', 0, 3, 1])   # BMW common layout patch (900 -> 1440, panel off screen), widened ini
+        self.assertEqual(e[9:], ['kTilt1607', 'kFsCode1607', 0, 1])   # no MINI layout; the common slot is found at start; widened ini
         fs = CPM[CPM.index('const Word kFsCode1607[] = {'):]
         fs = re.findall(r'\{ (0x[0-9a-f]+), (0x[0-9a-f]+), (0x[0-9a-f]+) \}', fs[:fs.index('};')])
         self.assertEqual(fs, [('0x8b4980', '0xe3a00001', '0xe3a00002')])  # CCarPlayActivity slot 18: 1 -> 2
@@ -107,7 +107,7 @@ class TiltTables(unittest.TestCase):
         e = kbuilds()['ID5_1903-490-1837J Build 41']
         # the installer's scan of the stock file, checked by hand (issue #9 / #10); 006's CTouchData and proxies
         self.assertEqual(e[:9], [0x44d53c, 0x2137d88, 0x4e60, 0x2137ce8, 0x52b0, 4, 8, 0x14, 0x18])
-        self.assertEqual(e[9:], ['kTilt1903', 'kFsCode1903', 1, 1, 0])   # carplay.ini already full width
+        self.assertEqual(e[9:], ['kTilt1903', 'kFsCode1903', 1, 0])   # carplay.ini already full width
         self.assertEqual((TILTS['1903'][10]['new'], TILTS['1903'][12]['new']), ('978d710c', '01a05007'))   # "pressed" in r7
         fs = CPM[CPM.index('const Word kFsCode1903[] = {'):]
         fs = re.findall(r'\{ (0x[0-9a-f]+), (0x[0-9a-f]+), (0x[0-9a-f]+) \}', fs[:fs.index('};')])
@@ -131,7 +131,7 @@ class TiltTables(unittest.TestCase):
         # PR #16 (michalkulesza), read from the car's hash-verified HmiMain3D (sha256 31026b31...): 006's code with "pressed" in r7
         e = kbuilds()['ID5_1811-490-1827D Build 34']
         self.assertEqual(e[:9], [0x442c24, 0x1fec17c, 0x4e60, 0x1fec0dc, 0x52b0, 4, 8, 0x14, 0x18])
-        self.assertEqual(e[9:], ['kTilt1811', 'kFsCode1811', 1, 1, 1])
+        self.assertEqual(e[9:], ['kTilt1811', 'kFsCode1811', 1, 1])
         self.assertEqual((TILTS['1811'][10]['new'], TILTS['1811'][12]['new']), ('978d710c', '01a05007'))
         self.assertEqual(e[1] - e[3], 0xa0)                         # the controller and playback sends, as in every build
 
@@ -140,7 +140,7 @@ class TiltTables(unittest.TestCase):
         # install ran in the car; 006_017_006's code ("pressed" in r8) at its own addresses
         e = kbuilds()['ID5_1803-510-1749I Build 66']
         self.assertEqual(e[:9], [0x43c084, 0x1fd081c, 0x4e60, 0x1fd077c, 0x52b0, 4, 8, 0x14, 0x18])
-        self.assertEqual(e[9:], ['kTilt1803i', 'kFsCode1803i', 1, 1, 1])
+        self.assertEqual(e[9:], ['kTilt1803i', 'kFsCode1803i', 1, 1])
         self.assertEqual((TILTS['1803i'][10]['new'], TILTS['1803i'][12]['new']), ('978d810c', '01a05008'))
         fs = CPM[CPM.index('const Word kFsCode1803i[] = {'):]
         fs = re.findall(r'\{ (0x[0-9a-f]+), (0x[0-9a-f]+), (0x[0-9a-f]+) \}', fs[:fs.index('};')])
@@ -152,7 +152,7 @@ class TiltTables(unittest.TestCase):
         # install ran in the car; 1703 Build 139's code ("pressed" in r8, CTouchData list +8/+0xc) at its own addresses, no flag code
         e = kbuilds()['ID5_1703-490-1650HA Build 79']
         self.assertEqual(e[:9], [0x8e3008, 0x1f9fc1c, 0x4e60, 0x1f9fb7c, 0x52b0, 8, 0xc, 0x18, 0x1c])
-        self.assertEqual(e[9:], ['kTilt1703b79', 'kFsCode1703b79', 0, 4, 1])  # no MINI layout; patchCommonRef; widened ini
+        self.assertEqual(e[9:], ['kTilt1703b79', 'kFsCode1703b79', 0, 1])  # no MINI layout; the common slot is found at start
         fs = CPM[CPM.index('const Word kFsCode1703b79[] = {'):]
         fs = re.findall(r'\{ (0x[0-9a-f]+), (0x[0-9a-f]+), (0x[0-9a-f]+) \}', fs[:fs.index('};')])
         self.assertEqual(fs, [('0x8e2b5c', '0xe3a00001', '0xe3a00002')])  # CCarPlayActivity slot 18: mov r0, #1 -> mov r0, #2
@@ -209,7 +209,7 @@ class TiltTables(unittest.TestCase):
         e = kbuilds()['ID5_1807-490-1809H Build 29']
         # the installer's scan of the stock file (sha256 5e74cde5...), checked by hand: 006_017_006's code moved by 0x2f28
         self.assertEqual(e[:9], [0x43ef54, 0x1fd9fe4, 0x4e60, 0x1fd9f44, 0x52b0, 4, 8, 0x14, 0x18])
-        self.assertEqual(e[9:], ['kTilt1807', 'kFsCode1807', 1, 1, 1])
+        self.assertEqual(e[9:], ['kTilt1807', 'kFsCode1807', 1, 1])
         e6 = kbuilds()['ID5_1803-510-1749MA Build 71']
         self.assertEqual(e[0] - e6[0], 0x2f28)
         self.assertEqual([e[2]] + e[4:9], [e6[2]] + e6[4:9])           # 006's proxies and CTouchData
@@ -272,7 +272,7 @@ class TiltTables(unittest.TestCase):
         self.assertEqual(rows[('ID5_1607-490-1610T_Build_153', 'libconn_carplay.so')],
                          'bbdbae7df387c448a3eec9dd607f9e7b196b899039a0123e6299d5ad0fa96827')
         self.assertEqual(rows[('ID5_1607-490-1610T_Build_153', 'scan')], 'none')
-        self.assertEqual(rows[('ID5_1607-490-1610T_Build_153', 'fullscreen')], 'pbw1607')
+        self.assertNotIn(('ID5_1607-490-1610T_Build_153', 'fullscreen'), rows)   # the plugin finds the slot by shape
 
 
 @unittest.skipUnless(os.environ.get('CPA_HMI_1607'), 'CPA_HMI_1607: the plain HmiMain3D of ID5_1607-490-1610T Build 153')

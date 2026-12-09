@@ -460,9 +460,9 @@ const Word kFsCode1607[] = {
 //                playback) are 0xa0 apart as in 1703 and serialise the same fields. No CARPLAY_FULLSCREEN flag, and no flag reads: its
 //                CCarPlayActivity's display-state getter (vtable slot 18, 0x8b497c) returns a constant 1; kFsCode1607 makes it 2 (the
 //                full-screen state) so iDrive greys the split screen out (not yet tried in a car). Its common layout
-//                (202 KB) names everything by index (no LT_State_CarPlay string, no state index to key on): pbw::patchCommonShape
-//                finds the one literal 900.0f slot and the side-panel position in its state and widens them as patchCommon1703 does
-//                (pbwBmw 3; tested in a BMW F20, 1.2.12), carplay.ini to 1440 / 1280. Its MINI
+//                (202 KB) names everything by index (no LT_State_CarPlay string, no state index to key on): the common form is a
+//                literal-width slot, found at every start (pbw::commonForm), and patchCommonShape widens it as patchCommon1703 does
+//                (tested in a BMW F20, 1.2.12), carplay.ini to 1440 / 1280. Its MINI
 //                layout (17 KB) has no such state: a MINI of this build keeps the option off (pbw 0).
 //   1903         ID5_1903-490-1837J Build 41 (NBTevo_ID5_1903_Release, head unit NBTevo_Q18491I; BMW F25 X3 issue #9, BMW F36 issue #10).
 //                Found by the installer's scan and checked by hand against the stock HmiMain3D (sha256 027cf939...): handleTouchInput
@@ -476,7 +476,7 @@ const Word kFsCode1607[] = {
 //                0x2f28 (CTouchData +4/+8, time +0x14, origin +0x18; proxies +0x4e60 / +0x52b0), the send functions 0x1fd9fe4 /
 //                0x1fd9f44 (0xa0 apart, the hook prologue push {r4-r8,fp,lr}; add fp,sp,#0x18 checked); "pressed" in r7 as in 1903
 //                (tilt_1807.json). 006's CARPLAY_FULLSCREEN flag (+0x108, kFsCode1807). Its layouts and carplay.ini were not seen:
-//                pbw 1 / pbwBmw 1 as 006 (the layout is checked, nothing written if it is not keyed on IsCarPlayFullscreen), ini 1.
+//                pbw 1 as 006 (the layout is checked, nothing written if it is not keyed on IsCarPlayFullscreen), ini 1.
 //                Issue #59: its common layout (223,402 bytes, by index) was refused: 006's slot with its own indices, as on the
 //                PSdZData HMIs 1911 / 2103 / 2111, which pbw::hasFullscreenIndexed finds by shape
 //                (iniwide.h only rewrites the narrow 900_540 / 800_480 sections and writes nothing if they are not there).
@@ -490,7 +490,8 @@ const Word kFsCode1607[] = {
 //                time +0x18, origin +0x1c, proxies +0x4e60 / +0x52b0) at its own addresses. No CARPLAY_FULLSCREEN flag: kFsCode1703b79
 //                sets CarPlay's full-screen state instead (no split screen; tested in the car). Its common
 //                layout (215 KB) names everything by index, as 1607's, but its CarPlay state has 1703 Build 139's shape (the slot's width
-//                the reference smallScreenW): pbw::patchCommonShape (pbwBmw 4, tested in the car). No MINI layout on that unit (pbw 0).
+//                the reference smallScreenW): the common form is a reference-width slot, found the same way (tested in the car). No
+//                MINI layout on that unit (pbw 0).
 struct Build {
   const char *id, *tag;
   u32 touchFn, ctlSetFn, ctlProxy, playFn, playObj;  // see the touchpad hook below
@@ -500,10 +501,6 @@ struct Build {
   const Word *fs;
   u32 fsN;     // CARPLAY_FULLSCREEN flag reads forced on (1703 Build 79: CarPlay's full-screen state); 0 = nothing
   u32 pbw;     // MINI layout: 1 = pbw::patch (006, IsCarPlayFullscreen ?), 2 = pbw::patchFixed
-  u32 pbwBmw;  // common layout (BMW): 1 = already "IsCarPlayFullscreen ? screenW" (pbw::hasFullscreen006 / hasFullscreenNamed /
-               // hasFullscreenIndexed, nothing written),
-               // 2 = pbw::patchCommon1703 (then pbw::patchCommonShape: a scanned build of either shape), 3 = pbw::patchCommonShape
-               // with a literal 900 slot (1607), 4 = pbw::patchCommonShape with the slot's width a reference (1703 Build 79)
   u32 ini;     // 1 = carplay.ini full width too (iniwide.h: 1184 on the MINI, 1440 / 1280 on a BMW); 0 = layout only
 };
 // clang-format off
@@ -513,50 +510,50 @@ const Build kBuilds[] = {
     /* tdFirst, tdEnd, tdTime, tdOrigin */             4, 8, 0x14, 0x18,
     /* tilt */ kTilt006, sizeof kTilt006 / sizeof kTilt006[0],
     /* fs */   kFsCode, sizeof kFsCode / sizeof kFsCode[0],
-    /* pbw, pbwBmw, ini */ 1, 1, 1 },
+    /* pbw, ini */ 1, 1 },
   { "ID5_1703-490-1650ZD Build 139", "1703-490 Build 139",
     /* touchFn, ctlSetFn, ctlProxy, playFn, playObj */ 0x8f55cc, 0x20d9e50, 0x4e60, 0x20d9db0, 0x52b0,
     /* tdFirst, tdEnd, tdTime, tdOrigin */             8, 0xc, 0x18, 0x1c,
     /* tilt */ kTilt1703, sizeof kTilt1703 / sizeof kTilt1703[0],
     /* fs */   0, 0,                      // no CARPLAY_FULLSCREEN flag in this build
-    /* pbw, pbwBmw, ini */ 2, 2, 1 },     // ini 1: the iPhone renders 1184 wide in the car (2026-11-12); 1180 kept it at "connecting"
+    /* pbw, ini */ 2, 1 },     // ini 1: the iPhone renders 1184 wide in the car (2026-11-12); 1180 kept it at "connecting"
   { "ID5_1811-490-1827D Build 34", "1811-490",
     /* touchFn, ctlSetFn, ctlProxy, playFn, playObj */ 0x442c24, 0x1fec17c, 0x4e60, 0x1fec0dc, 0x52b0,
     /* tdFirst, tdEnd, tdTime, tdOrigin */             4, 8, 0x14, 0x18,   // CTouchData like 006; pressed reg r7 (handled in tilt words)
     /* tilt */ kTilt1811, sizeof kTilt1811 / sizeof kTilt1811[0],
     /* fs */   kFsCode1811, sizeof kFsCode1811 / sizeof kFsCode1811[0],
-    /* pbw, pbwBmw, ini */ 1, 1, 1 },
+    /* pbw, ini */ 1, 1 },
   { "ID5_1607-490-1610T Build 153", "1607-490 Build 153",
     /* touchFn, ctlSetFn, ctlProxy, playFn, playObj */ 0x8b4d24, 0x1ec2a24, 0x4d64, 0x1ec2984, 0x51b4,
     /* tdFirst, tdEnd, tdTime, tdOrigin */             8, 0xc, 0x18, 0x1c,
     /* tilt */ kTilt1607, sizeof kTilt1607 / sizeof kTilt1607[0],
     /* fs */   kFsCode1607, sizeof kFsCode1607 / sizeof kFsCode1607[0],
-    /* pbw, pbwBmw, ini */ 0, 3, 1 },     // common layout by index, the slot's width the literal 900 (patchCommonShape); no MINI state
+    /* pbw, ini */ 0, 1 },     // common layout by index, the slot's width the literal 900 (patchCommonShape); no MINI state
   { "ID5_1903-490-1837J Build 41", "1903-490 Build 41",
     /* touchFn, ctlSetFn, ctlProxy, playFn, playObj */ 0x44d53c, 0x2137d88, 0x4e60, 0x2137ce8, 0x52b0,
     /* tdFirst, tdEnd, tdTime, tdOrigin */             4, 8, 0x14, 0x18,
     /* tilt */ kTilt1903, sizeof kTilt1903 / sizeof kTilt1903[0],
     /* fs */   kFsCode1903, sizeof kFsCode1903 / sizeof kFsCode1903[0],
-    /* pbw, pbwBmw, ini */ 1, 1, 0 },     // common layout keyed on IsCarPlayFullscreen (checked, nothing written); MINI: not seen;
+    /* pbw, ini */ 1, 0 },     // common layout keyed on IsCarPlayFullscreen (checked, nothing written); MINI: not seen;
                                           // ini 0: its carplay.ini is already 1440 / 1280 wide in every section (as 007's)
   { "ID5_1807-490-1809H Build 29", "1807-490 Build 29",
     /* touchFn, ctlSetFn, ctlProxy, playFn, playObj */ 0x43ef54, 0x1fd9fe4, 0x4e60, 0x1fd9f44, 0x52b0,
     /* tdFirst, tdEnd, tdTime, tdOrigin */             4, 8, 0x14, 0x18,
     /* tilt */ kTilt1807, sizeof kTilt1807 / sizeof kTilt1807[0],
     /* fs */   kFsCode1807, sizeof kFsCode1807 / sizeof kFsCode1807[0],
-    /* pbw, pbwBmw, ini */ 1, 1, 1 },     // as 006_017_006, whose code it is
+    /* pbw, ini */ 1, 1 },     // as 006_017_006, whose code it is
   { "ID5_1803-510-1749I Build 66", "1803-510 Build 66",
     /* touchFn, ctlSetFn, ctlProxy, playFn, playObj */ 0x43c084, 0x1fd081c, 0x4e60, 0x1fd077c, 0x52b0,
     /* tdFirst, tdEnd, tdTime, tdOrigin */             4, 8, 0x14, 0x18,
     /* tilt */ kTilt1803i, sizeof kTilt1803i / sizeof kTilt1803i[0],
     /* fs */   kFsCode1803i, sizeof kFsCode1803i / sizeof kFsCode1803i[0],
-    /* pbw, pbwBmw, ini */ 1, 1, 1 },     // the scan's values, as the car ran them (issue #22)
+    /* pbw, ini */ 1, 1 },     // the scan's values, as the car ran them (issue #22)
   { "ID5_1703-490-1650HA Build 79", "1703-490 Build 79",
     /* touchFn, ctlSetFn, ctlProxy, playFn, playObj */ 0x8e3008, 0x1f9fc1c, 0x4e60, 0x1f9fb7c, 0x52b0,
     /* tdFirst, tdEnd, tdTime, tdOrigin */             8, 0xc, 0x18, 0x1c,
     /* tilt */ kTilt1703b79, sizeof kTilt1703b79 / sizeof kTilt1703b79[0],
     /* fs */   kFsCode1703b79, sizeof kFsCode1703b79 / sizeof kFsCode1703b79[0],  // no flag: CarPlay's full-screen state instead
-    /* pbw, pbwBmw, ini */ 0, 4, 1 },     // common layout by index, slot width by reference (patchCommonShape); the scan's values (#40)
+    /* pbw, ini */ 0, 1 },     // common layout by index, slot width by reference (patchCommonShape); the scan's values (#40)
 };
 // clang-format on
 const Build *g_build;  // 0 = unknown build: menu only, nothing is written into the HMI
@@ -617,9 +614,9 @@ bool loadBuildTab(const char *version) {
     return false;
   g_tabText[n] = 0;
   static const char *const kNames[] = { "touchFn",  "ctlSetFn", "ctlProxy", "playFn", "playObj", "tdFirst",
-                                        "tdEnd",    "tdTime",   "tdOrigin", "pbw",    "pbwBmw",  "ini" };
+                                        "tdEnd",    "tdTime",   "tdOrigin", "pbw",    "ini" };
   u32 *const fields[] = { &g_tab.touchFn, &g_tab.ctlSetFn, &g_tab.ctlProxy, &g_tab.playFn, &g_tab.playObj, &g_tab.tdFirst,
-                          &g_tab.tdEnd,   &g_tab.tdTime,   &g_tab.tdOrigin, &g_tab.pbw,    &g_tab.pbwBmw,  &g_tab.ini };
+                          &g_tab.tdEnd,   &g_tab.tdTime,   &g_tab.tdOrigin, &g_tab.pbw,    &g_tab.ini };
   u32 seen = 0, nt = 0, nf = 0;
   bool hmiOk = false, bad = false;
   for (char *l = g_tabText; *l && !bad;) {
@@ -645,6 +642,8 @@ bool loadBuildTab(const char *version) {
         g_tabTilt[nt++] = w;
       else
         g_tabFs[nf++] = w;
+    } else if (startsWith(l, "pbwBmw ")) {
+      // an older scan's layout kind: the common layout's form is found at every start now, ignored
     } else if (*l && *l != '#') {
       u32 i = 0;
       while (i < sizeof kNames / sizeof kNames[0] && !(startsWith(l, kNames[i]) && l[strLen(kNames[i])] == ' '))
@@ -1420,12 +1419,10 @@ bool brandMini() {
   }
   return g_brand == 1;
 }
-// The layout patch of this build for this car's brand (0 = none)
-u32 fsLayout() {
-  return !g_build ? 0 : brandMini() ? g_build->pbw : g_build->pbwBmw;
-}
+// Full screen is possible on this brand/build: a MINI needs one of its two layout patches (pbw); the BMW common layout's form is
+// found at every start (the 006-family flag-keyed slot, 1703 Build 139's, 1703 Build 79's, 1607's), so any build of the table tries it.
 bool fsAvailable() {
-  return fsLayout() != 0;
+  return g_build && (brandMini() ? g_build->pbw != 0 : true);
 }
 // MINI: writes kSsmFs from the original MINI layout and links both MINI paths (kSsmPaths) to it. BMW: the same with the common layout
 // (kSsmCommonFs, kSsmCommonPaths), or on 006_017_006 only checks that the common layout already has the full-width slot. The original
@@ -1443,7 +1440,6 @@ bool fullscreenLayout() {
   bool mini = brandMini();
   const char *const *paths = mini ? kSsmPaths : kSsmCommonPaths;
   const char *fs = mini ? kSsmFs : kSsmCommonFs;
-  u32 kind = fsLayout();
   for (int i = 0; i < 2; i++) {
     pathmgr_unlink(kSsmPaths[i]);
     pathmgr_unlink(kSsmCommonPaths[i]);
@@ -1464,25 +1460,29 @@ bool fullscreenLayout() {
     while (b && o && n < cap && (r = read(fd, b + n, cap - n)) > 0)
       n += (u32)r;
     close(fd);
-    if (!mini && kind == 1) {  // 006 / 1903: the HMI's own full-width slot, nothing to write
-      // 006's indices, the names (1903), or 006's slot by shape with the build's own indices (1807 Build 29, 1911, 2103, 2111)
-      bool ok = b && o && n < cap &&
-                (pbw::hasFullscreen006(b, n) || pbw::hasFullscreenNamed(b, n) || pbw::hasFullscreenIndexed(b, n));
+    pbw::Slot sl;
+    pbw::Form form = b && o && n < cap && !mini ? pbw::commonForm(b, n, sl) : pbw::kFsNone;
+    if (!mini && (form == pbw::kFsSelect || form == pbw::kFsNamedFlag)) {  // the HMI's own full-width slot: nothing to write
+      bool have = g_build->fsN;
       free(b);
       free(o);
       unlink(fs);
-      logLine(ok ? "CarPlayMenu: fullscreen: common layout has the full-width slot (IsCarPlayFullscreen), no layout change"
-                 : "CarPlayMenu: fullscreen: not the common iDrive 5 layout of this HMI build, nothing changed");
-      return ok;
+      logLine(have ? (form == pbw::kFsSelect
+                          ? "CarPlayMenu: fullscreen: common layout keyed on IsCarPlayFullscreen (index slot), no layout change"
+                          : "CarPlayMenu: fullscreen: common layout keyed on IsCarPlayFullscreen (named), no layout change")
+                   : "CarPlayMenu: fullscreen: the common layout is keyed on IsCarPlayFullscreen, but no CARPLAY_FULLSCREEN flag "
+                     "code is known for this HMI build, nothing changed");
+      return have;
     }
-    u32 m = (b && o && n < cap) ? (!mini ? ((kind == 3 || kind == 4) ? pbw::patchCommonShape(b, n, o) : pbw::patchCommon1703(b, n, o))
-                                         : kind == 2 ? pbw::patchFixed(b, n, o)
-                                                     : pbw::patch(b, n, o))
-                                : 0;
-    // index-named common layouts with 1703's CarPlay shape (no IsCarPlayFullscreen; the slot's width a reference, Build 79, or the
-    // literal 900, 1607): found by shape, so a scanned build (pbwBmw 2) gets it too; a named layout never matches it
-    if (!m && !mini && kind == 2 && b && o && n < cap && (m = pbw::patchCommonShape(b, n, o)) != 0)
-      logLine("CarPlayMenu: fullscreen: common layout by index, the slot found by shape (1607 / 1703 Build 79)");
+    u32 m = 0;
+    if (b && o && n < cap) {
+      if (mini)
+        m = g_build->pbw == 2 ? pbw::patchFixed(b, n, o) : pbw::patch(b, n, o);
+      else if (form == pbw::kFsRef || form == pbw::kFsLit)
+        m = pbw::applyForm(b, n, sl, form, o);
+      else if (form == pbw::kFsPlain1703)
+        m = pbw::patchCommon1703(b, n, o);
+    }
     if (m) {
       int w = open(fs, O_WRONLY | O_CREAT | O_TRUNC, 0644);
       if (w < 0 || write(w, o, m) != (long)m)
@@ -1490,19 +1490,17 @@ bool fullscreenLayout() {
       if (w >= 0)
         close(w);
     }
-    // a layout keyed on IsCarPlayFullscreen needs the HMI's flag code (kind 1), which the build table (or the scan) did not give
-    bool keyed = !m && !mini && b && n < cap && (pbw::hasFullscreenNamed(b, n) || pbw::hasFullscreenIndexed(b, n));
     free(b);
     free(o);
     if (!m) {
       unlink(fs);
-      logLine(keyed  ? "CarPlayMenu: fullscreen: the common layout is keyed on IsCarPlayFullscreen, but no CARPLAY_FULLSCREEN flag "
-                       "code is known for this HMI build, nothing changed"
-              : mini ? "CarPlayMenu: fullscreen: not the MINI iDrive 5 layout of this HMI build, nothing changed"
-                     : "CarPlayMenu: fullscreen: not the common iDrive 5 layout of this HMI build, nothing changed");
+      logLine(mini ? "CarPlayMenu: fullscreen: not the MINI iDrive 5 layout of this HMI build, nothing changed"
+                   : "CarPlayMenu: fullscreen: not the common iDrive 5 layout of this HMI build, nothing changed");
       return false;
     }
-    logLine("CarPlayMenu: fullscreen: wide CarPlay layout written");
+    logLine(form == pbw::kFsPlain1703 ? "CarPlayMenu: fullscreen: wide CarPlay layout written (named slot)"
+                                     : mini ? "CarPlayMenu: fullscreen: wide CarPlay layout written"
+                                            : "CarPlayMenu: fullscreen: wide CarPlay layout written (index slot by shape)");
   }
   int linked = 0;
   for (int i = 0; i < 2; i++)
