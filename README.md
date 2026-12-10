@@ -41,6 +41,7 @@ The menu:
 Media/Radio > CarPlay Advanced Settings
   Full-screen CarPlay
   CarPlay directions in HUD
+  Show directions >    Always / Within 100 m / Within 200 m / Within 500 m / Within 1 km
   HUD effects >        Effect colour > (Orange, Grey, Black) / Fill toward the turn / Blink near the turn / HUD debug log
   Car and HUD type >   Automatic / BMW 6WA cluster / BMW 6WB cluster / BMW 6WB cluster + HUD / BMW 6WB, HUD only / MINI
   Restart CarPlay
@@ -57,6 +58,7 @@ puts on the turn-by-turn part by default (`--hud`), with a **HUD-only menu** in 
 ```
 Media/Radio > CarPlay Advanced Settings
   CarPlay directions in HUD
+  Show directions >    Always / Within 100 m / Within 200 m / Within 500 m / Within 1 km
   HUD effects >        Effect colour > (Orange, Grey, Black) / Fill toward the turn / Blink near the turn / HUD debug log
   Car and HUD type >   Automatic / BMW 6WA cluster / BMW 6WB cluster / BMW 6WB cluster + HUD / BMW 6WB, HUD only / MINI
   Restart CarPlay
@@ -121,6 +123,12 @@ gaps, and a maneuver without a distance shows "0 m".
 
 **HUD effects** (MOST, menu *HUD effects*): the maneuver fills up with the effect colour toward the turn and / or blinks near it. The
 start marker never fills or blinks.
+
+**Show directions** (menu *Show directions*, upstream PR #65): on the MOST cluster, the 6WB and the Ethernet KOMBI alike, the
+directions are drawn only when the next maneuver is within 100 m / 200 m / 500 m / 1 km (or always, the default). A maneuver shown
+once stays through a quarter more than the threshold, so it does not blink at the boundary; the next maneuver after a turn starts
+hidden again. The switch file is `hud_show_within` (metres); both senders re-read it about every 5 s, so a change applies without
+a restart. Not yet tried in a car.
 
 The pictures as the plugin draws them (white = the way to go, grey = context). They are built by the plugin's own code from
 [Mapbox's drawings](https://github.com/mapbox/mapbox-navigation-ios/tree/v0.40.0/MapboxNavigation) (ISC licence, see NOTICE):

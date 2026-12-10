@@ -176,6 +176,7 @@ boot.sh (from /bin/start_screen.sh): path-manager links for the layout, carplay.
 |---|---|---|---|
 | Full-screen CarPlay (20) | 5 / 12 | `fullscreen` | after Restart to apply |
 | CarPlay directions in HUD | 8 / 19 | `hud_guidance` | drawing at once; the iPhone's guidance from mm-ipod's next start |
+| Show directions > (155) Always / Within 100 m / 200 m / 500 m / 1 km | 158-162 / 163-167 | `hud_show_within` = 0 / 100 / 200 / 500 / 1000 (no file or 0: Always; a hand-written value outside 50..5000 counts as Always) | within 5 s: both senders (MOST `hud.h`, KOMBI `rgkombi.cpp`) re-read the file; `within.h` keeps a shown maneuver through a quarter more than the threshold so it does not blink, a new maneuver starts hidden, distance 0 shows |
 | HUD effects > (81) Fill toward the turn | 84 / 85 | `hud_fill` | after restart (read when the HUD starts) |
 | ... > Blink near the turn | 88 / 89 | `hud_blink` | after restart |
 | ... > HUD debug log | 108 / 109 | `hud_debug` | within 5 s (`hud.h` checks the file; the HUD-only menu's lines go to `/var/iap/rghook.log`): a summary line (layout, host, calls), then the next 600 HUDTerminal messages |
@@ -1130,7 +1131,7 @@ built and checked against the package's layouts only, **untested in a car** (nor
 |---|---|
 | `/var/opt/hmi/data/rw/Plugins/CarPlayMenu/` | the plugin (= `/fs/sda1/opt/hmi/data/ID5/Plugins/CarPlayMenu` at boot) |
 | `/var/opt/hmi/data/rw/carplaymenu/` | switches; the generated `Spec_State_Merged.pbw` (MINI) or `Spec_State_Merged-common.pbw` (BMW), `carplay.ini`, `carplay-conn.ini`; the wrappers `mm-ipod` and `Connectivity`; `bin/` copies of the originals; `cluster`; `boot_pending`, `boot_strikes`, `safe_mode`; `menu_v2` |
-| switch files | `fullscreen`, `remap_knob`, `remap_touchpad`, `tap_click`, `two_finger`, `touchpad_mm`, `knob_zoom`, `hud_guidance`, `hud_fill`, `hud_blink`, `hud_colour`, `hud_debug`, `hud_car` |
+| switch files | `fullscreen`, `remap_knob`, `remap_touchpad`, `tap_click`, `two_finger`, `touchpad_mm`, `knob_zoom`, `hud_guidance`, `hud_fill`, `hud_blink`, `hud_colour`, `hud_debug`, `hud_car`, `hud_show_within` |
 | kept by the plugin / installer | `hud_handles`, `hud_handles_2` (the navigation's set-up), `hud_texts_seen` (its text fields, 1.5.0), `idrive6` (the HUD-only install on iDrive 6, 1.5.0), `carplay-conn.ours` (the HUD-only menu wrote `carplay-conn.ini`, 1.5.0), `cluster` |
 | test switches | `fullscreen_ini`, `no_pinch`, `knob_nudge`, `knob_repeat`, `no_knob_repeat`, `zoom_reverse`, `touchpad_tilts`, `media_gestures`, `touch_log`, `ctl_log`, `hud_box_6wa`, `hud_box`, `hud_comma`, `hud_inst`, `hud_text`, `hud_text_enc`, `hud_text_handles`, `hud_box_2`, `hud_street`, `hud_car`, `hud_mono`, `hud_convex`, `hud_outline`, `hud_profile`, `hud_colours`, `keep_start_marker`, `screen_size`, `zoom_at`, `kombi_road_max`, `kombi_road_ruler` |
 | `/dev/shmem/carplaymenu-knob`, `-pad` | plugin -> libcppinch: directions, both touchpad fingers |
