@@ -281,6 +281,8 @@ inline const char *formName(Form f) {
 struct Slot {
   u32 wvs, wvl;  // the width value: a reference's body, a literal's four bytes, or a named operand's value
   u32 pvs, pvl;  // the panel's x, a reference's body (or the named operand's value)
+  // the index scan's candidate counts (for the log line: why a form was refused): found so far, panels only in the slot's state
+  u32 selects, slots, panels;
 };
 
 // HMI ID5_1703-490 Build 139: names in strings, no IsCarPlayFullscreen. The slot is vec3(smallScreenW, defaultD,
@@ -405,6 +407,7 @@ inline bool selectOperand(const u8 *b, u32 e, u32 p, u32 &next) {
 // no reference/literal slot does; a reference or literal slot must be unique and have exactly one side panel in its state (for a
 // reference width the panel's x is the same reference).
 inline Form findIndexForm(const u8 *b, u32 n, Slot &sl) {
+  sl.selects = sl.slots = sl.panels = 0;
   u32 selects = 0, slots = 0, ss = 0, se = 0, w = 0, wvs = 0, wvl = 0, wlit = 0, wp = 0;
   Form form = kFsNone;
   for (u32 i = 0; i < n;) {
@@ -420,9 +423,11 @@ inline Form findIndexForm(const u8 *b, u32 n, Slot &sl) {
       if (selectOperand(b, e, q, q) && refOperand(b, e, q, i1, k1, v1, l1, q) && k1 == 4 &&
           refOperand(b, e, q, i2, k2, v2, l2, q) && k2 == 1) {
         selects++;
+        sl.selects = selects;
       } else if (refOperand(b, e, q, i0, k0, v0, l0, q) && k0 == 4 && refOperand(b, e, q, i1, k1, v1, l1, q) && k1 == 4 &&
                  refOperand(b, e, q, i2, k2, v2, l2, q) && k2 == 1) {
         slots++;
+        sl.slots = slots;
         form = kFsRef;
         ss = s;
         se = e;
@@ -436,6 +441,7 @@ inline Form findIndexForm(const u8 *b, u32 n, Slot &sl) {
                  refOperand(b, e, q + sizeof kLitHdr + 4, i1, k1, v1, l1, q) && k1 == 4 &&
                  refOperand(b, e, q, i2, k2, v2, l2, q) && k2 == 1) {
         slots++;
+        sl.slots = slots;
         form = kFsLit;
         ss = s;
         se = e;
@@ -464,6 +470,7 @@ inline Form findIndexForm(const u8 *b, u32 n, Slot &sl) {
         !refOperand(b, se, q + sizeof kLitZero, i2, k2, v2, l2, q))
       continue;
     panels++;
+    sl.panels = panels;
     pvs = v0;
     pvl = l0;
     pp = p;
@@ -510,8 +517,11 @@ inline u32 patchCommonShape(const u8 *b, u32 n, u8 *out) {
 // named by index) first, then the index-named forms by shape (exactly one, with its panel), then the named forms. A file with two
 // candidate slots is kFsNone. Slot is set for the three patchable forms.
 inline Form commonForm(const u8 *b, u32 n, Slot &sl) {
-  if (hasFullscreen006(b, n))
+  sl.selects = sl.slots = sl.panels = 0;
+  if (hasFullscreen006(b, n)) {
+    sl.selects = 1;  // the exact pattern counts as the one select slot; the index scan did not run
     return kFsSelect;
+  }
   Form f = findIndexForm(b, n, sl);
   if (f != kFsNone)
     return f;

@@ -353,7 +353,10 @@ a MINI of this build keeps the option off. Its `carplay.ini` (Version 1.09, `Mod
 plus its own `[TouchScreen]` and a 4096 x 4096 `[TouchPadInput]` (the plugin's touchpad section replaces it in the working copy).
 `check` recognises the layout by the same shape (the literal slot, its width 1440 once widened), not as "no CarPlay slot found".
 The detector's precedence: 006's exact state+slot pattern first, then the index-named forms by shape (exactly one, with its panel),
-then the named forms; two candidate slots are refused, and the form found is logged at every start ("common layout form lit"). The
+then the named forms; two candidate slots are refused, and the form found is logged at every start with the index scan's candidate
+counts ("common layout form lit (selects 0, slots 1, panels 1)"; the exact 006 pattern sets selects=1): a refused file says why in
+the log instead of only that it was refused. The counts are what `tools/layout_counts.sh <file.pbw>...` prints for a layout file
+(the plugin's own detector compiled for the host), see the validation record under **1607** below. The
 named slot's places are found by the detector and reused for the write, so no layout is scanned twice for its slot. The full-screen
 words (the flag reads, or a display-state word) are applied only when the wide layout is in place (`g_fsOk`), and turning
 Full-screen CarPlay on when the form is none switches it back off.

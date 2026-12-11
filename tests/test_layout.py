@@ -52,6 +52,10 @@ int main(int argc, char **argv) {  // mode in out
     pbw::Slot sl;
     printf("%s\n", pbw::formName(pbw::commonForm(b, n, sl)));
     return 0;
+  } else if (!strcmp(k, "formcounts")) {
+    pbw::Slot sl;
+    printf("%s %u %u %u\n", pbw::formName(pbw::commonForm(b, n, sl)), sl.selects, sl.slots, sl.panels);
+    return 0;
   }
   if (!m) return 3;
   f = fopen(argv[3], "wb");
@@ -263,6 +267,14 @@ class Layout(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout.decode().strip()
 
+    def run_formcounts(self, data):
+        src = self.d / 'in-formcounts'
+        src.write_bytes(data)
+        r = subprocess.run([str(self.exe), 'formcounts', str(src), str(self.d / 'out-formcounts')], capture_output=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        name, sel, slo, pan = r.stdout.decode().strip().split()
+        return name, int(sel), int(slo), int(pan)
+
     def run_h(self, mode, data):
         src = self.d / ('in-' + mode)
         out = self.d / ('out-' + mode)
@@ -372,6 +384,18 @@ class Layout(unittest.TestCase):
         self.assertEqual(self.run_form(idx_slot + bmw_carplay_1607()), 'none')   # + a literal slot: ambiguous
         self.assertEqual(self.run_form(idx_slot + bmw_carplay_ref()), 'none')    # + a reference slot: ambiguous
         self.assertEqual(self.run_form(bmw_carplay_select() + bmw_carplay_1607()), 'select')  # 006 exact pattern wins
+        # the counts behind the form (the log line): why a file was refused is in them
+        self.assertEqual(self.run_formcounts(bmw_carplay_1607()), ('lit', 0, 1, 1))
+        self.assertEqual(self.run_formcounts(bmw_carplay_ref()), ('ref', 0, 1, 1))
+        self.assertEqual(self.run_formcounts(bmw_carplay_1703()), ('plain1703', 0, 0, 0))
+        self.assertEqual(self.run_formcounts(bmw_carplay_namedflag()), ('namedflag', 0, 0, 0))
+        self.assertEqual(self.run_formcounts(idx_slot), ('select', 1, 0, 0))
+        self.assertEqual(self.run_formcounts(bmw_carplay_select()), ('select', 1, 0, 0))   # exact 006: counts set by precedence
+        self.assertEqual(self.run_formcounts(a4a_ref()), ('none', 0, 0, 0))
+        self.assertEqual(self.run_formcounts(idx_slot + bmw_carplay_1607()), ('none', 1, 1, 0))  # early exit: no panel pass
+        self.assertEqual(self.run_formcounts(bmw_carplay_1607() + bmw_carplay_ref()), ('none', 0, 2, 0))
+        slot_only = state_1607(ld(4, ld(1, ld(2, b'spec') + ld(2, vec3(lit(900.0), nref(17357), nref(8416, 1))))))
+        self.assertEqual(self.run_formcounts(slot_only), ('none', 0, 1, 0))   # the slot, but no panel in its state
 
     def test_bmw006_synthetic(self):
         def ix(i, kind):

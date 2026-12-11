@@ -1464,8 +1464,9 @@ bool fullscreenLayout() {
     pbw::Slot sl;
     pbw::Form form = b && o && n < cap && !mini ? pbw::commonForm(b, n, sl) : pbw::kFsNone;
     if (!mini) {
-      char fb[96];
-      snprintf(fb, sizeof fb, "CarPlayMenu: fullscreen: common layout form %s", pbw::formName(form));
+      char fb[160];
+      snprintf(fb, sizeof fb, "CarPlayMenu: fullscreen: common layout form %s (selects %u, slots %u, panels %u)",
+               pbw::formName(form), sl.selects, sl.slots, sl.panels);
       logLine(fb);
     }
     if (!mini && (form == pbw::kFsSelect || form == pbw::kFsNamedFlag)) {  // the HMI's own full-width slot: nothing to write
