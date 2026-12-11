@@ -1086,7 +1086,8 @@ class FromComputerTest(Base):
         panel = '08151002100210021a0a0a0408b99401120220041a0b12090a072a051d000000001a0a0a0408ef860112022004'
         wide_panel = '0815100210021002' + '1a0b12090a072a051d0000fa44' + '1a0b12090a072a051d00000000' + '1a0a0a0408ef860112022004'
         for width, pan, want in (('6144', panel, 'CarPlay slot by shape: a literal width, the plugin widens it'),
-                                 ('b444', wide_panel, 'CarPlay slot by shape: literal width, already full width (1440)')):
+                                 ('b444', wide_panel, 'CarPlay slot by shape: literal width, already full width (1440)'),
+                                 ('6144', '', 'CarPlay slot by shape but no side panel (the plugin writes nothing)')):
             self.p['LAYOUT_COMMON_ID5'].write_bytes(b'\x0a\x10head..' + bytes.fromhex(slot % width + pan) + b'tail')
             out = self.computer('check')
             self.assertIn(want, out)

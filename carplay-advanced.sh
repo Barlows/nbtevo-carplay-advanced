@@ -921,6 +921,9 @@ $(grep -v '^hmi ' "$WORK/build.tab")"
             n_lit=$(printf '%s' "$lf_hex" | grep -Eo "$lf_lit" | grep -v '1d00000000' | wc -l | tr -d ' ')
             n_ref=$(printf '%s' "$lf_hex" | grep -Eo "$lf_ref" | wc -l | tr -d ' ')
             n_sel=$(printf '%s' "$lf_hex" | grep -Eo "$lf_sel" | wc -l | tr -d ' ')
+            # the side panel beside the slot: vec3(ref constant, literal 0, ref constant); the plugin writes nothing without it
+            lf_pan='08151002100210021a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}120220041a0b12090a072a051d000000001a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}12022004'
+            n_pan=$(printf '%s' "$lf_hex" | grep -Eo "$lf_pan" | wc -l | tr -d ' ')
             lf_match=$(printf '%s' "$lf_hex" | grep -Eo "$lf_lit" | grep -v '1d00000000' || true)
             lf_wide=no; lf_1440=no
             printf '%s' "$lf_hex" | grep -q '1a0b12090a072a051d0000fa44' && lf_wide=yes
@@ -932,9 +935,10 @@ $(grep -v '^hmi ' "$WORK/build.tab")"
             elif [ "$n_sel" -gt 0 ] || [ "$n_lit" -gt 1 ] || [ "$n_ref" -gt 1 ] || { [ "$n_lit" -ge 1 ] && [ "$n_ref" -ge 1 ]; }; then
                 lf_idx=ambiguous
             elif [ "$n_lit" = 1 ]; then
-                if [ "$lf_wide" = yes ] && [ "$lf_1440" = yes ]; then lf_idx=litwide; else lf_idx=lit; fi
+                if [ "$lf_wide" = yes ] && [ "$lf_1440" = yes ]; then lf_idx=litwide
+                elif [ "$n_pan" -ge 1 ]; then lf_idx=lit; else lf_idx=nopanel; fi
             elif [ "$n_ref" = 1 ]; then
-                lf_idx=ref
+                if [ "$n_pan" -ge 1 ]; then lf_idx=ref; else lf_idx=nopanel; fi
             else
                 lf_idx=none
             fi
@@ -948,6 +952,8 @@ $(grep -v '^hmi ' "$WORK/build.tab")"
         elif [ "$lf_idx" = flagidx ]; then
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay slot by shape: 006's IsCarPlayFullscreen slot (the flag widens it)$lk" >&2
             echo flag
+        elif [ "$lf_idx" = nopanel ]; then
+            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay slot by shape but no side panel (the plugin writes nothing)$lk" >&2
         elif [ "$lf_idx" = ambiguous ]; then
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay slots by shape: more than one candidate, nothing is written$lk" >&2
         elif [ "$lf_idx" = none ]; then
