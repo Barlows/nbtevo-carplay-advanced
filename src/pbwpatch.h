@@ -409,8 +409,19 @@ inline bool sameBytes(const u8 *a, const u8 *b, u32 n) {
       return false;
   return true;
 }
-// The CarPlay slot, found by shape. Precedence (commonForm): 006's exact state+slot pattern, then the index-named forms in one
-// pass (exactly one of them, with its panel where one is written), then the named forms by their patterns. The index-named forms:
+// Whether pat occurs anywhere in b[0..n) (a plain scan; the named layout's state header is the only pattern used this way).
+inline bool hasBytes(const u8 *b, u32 n, const u8 *pat, u32 pn) {
+  if (pn > n)
+    return false;
+  for (u32 i = 0; i + pn <= n; i++)
+    if (sameBytes(b + i, pat, pn))
+      return true;
+  return false;
+}
+// The CarPlay slot, found by shape. Precedence (commonForm): 006's exact state+slot pattern first; then, if the named layout's
+// state header is present, the named forms by their patterns (the encoding is file-wide, so the index scan is skipped: its shapes
+// cannot occur in a named file's string operands, and a byte-wise match there would be coincidence); then the index-named forms
+// in one pass (exactly one of them, with its panel where one is written). The index-named forms:
 //   select   vec3(IsCarPlayFullscreen ? screenW : smallScreenW, defaultD, own)  -> nothing to write, the flag code does it
 //            (006, and 1807 / 1911 / 2103 / 2111 with their own indices)
 //   ref      vec3(ref W [constant], ref [constant], ref own)                    -> 1703-490-1650HA Build 79
@@ -555,22 +566,24 @@ inline u32 patchCommonShape(const u8 *b, u32 n, u8 *out) {
   return f == kFsRef || f == kFsLit ? applyForm(b, n, sl, f, out) : 0;
 }
 // Which form the common (BMW) layout has, independent of the HMI build. Precedence: the exact 006 pattern (its state and slot,
-// named by index) first, then the index-named forms by shape (exactly one, with its panel), then the named forms. A file with two
-// candidate slots is kFsNone. Slot is set for the three patchable forms.
+// named by index) first; then, if the named layouts' state header is present, the named forms (the index scan is skipped: a named
+// file has no index operands, and on the largest layouts that scan is the expensive one); then the index-named forms by shape
+// (exactly one, with its panel). A file with two candidate slots is kFsNone. Slot is set for the three patchable forms, and the
+// counts are the index scan's (0 for a named file, which has no index candidates).
 inline Form commonForm(const u8 *b, u32 n, Slot &sl) {
   sl.selects = sl.slots = sl.panels = 0;
   if (hasFullscreen006(b, n)) {
     sl.selects = 1;  // the exact pattern counts as the one select slot; the index scan did not run
     return kFsSelect;
   }
-  Form f = findIndexForm(b, n, sl);
-  if (f != kFsNone)
-    return f;
-  if (hasFullscreenNamed(b, n))
-    return kFsNamedFlag;
-  if (findPlain1703(b, n, sl))
-    return kFsPlain1703;
-  return kFsNone;
+  if (hasBytes(b, n, kState1703, sizeof kState1703)) {  // a named layout (LT_State_CarPlay): its forms only
+    if (hasFullscreenNamed(b, n))
+      return kFsNamedFlag;
+    if (findPlain1703(b, n, sl))
+      return kFsPlain1703;
+    return kFsNone;
+  }
+  return findIndexForm(b, n, sl);
 }
 
 }  // namespace pbw

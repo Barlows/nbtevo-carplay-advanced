@@ -11,6 +11,7 @@
 #                          <cache>/1703-490-1650HA_Build_79/.../ro/common/widget/generated/Spec_State_Merged.pbw
 # A select-form file with slots > 0, or a reference/literal file with selects > 0, is refused by commonForm today
 # (ambiguous); recording the counts per layout hash is how such a file would be caught before it reaches a car.
+# The read buffer is the plugin's common-layout cap (1 MiB, src/cpm.cpp): a file at or over it prints "oversize".
 set -u
 
 if [ $# -eq 0 ]; then
@@ -33,13 +34,14 @@ cat > "$TMP/harness.cpp" <<'EOF'
 #include <cstdio>
 #include <cstring>
 #include "pbwpatch.h"
-static unsigned char b[1 << 21];
+static unsigned char b[1 << 20];
 int main(int argc, char **argv) {
   for (int a = 1; a < argc; a++) {
     FILE *f = fopen(argv[a], "rb");
     if (!f) { printf("unreadable\n"); continue; }
     unsigned n = fread(b, 1, sizeof b, f);
     fclose(f);
+    if (n == sizeof b) { printf("oversize\n"); continue; }  // at/over the plugin's cap: it would refuse the file too
     pbw::Slot sl;
     pbw::Form form = pbw::commonForm(b, n, sl);
     printf("%s selects=%u slots=%u panels=%u\n", pbw::formName(form), sl.selects, sl.slots, sl.panels);

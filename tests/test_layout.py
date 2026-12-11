@@ -399,6 +399,9 @@ class Layout(unittest.TestCase):
         self.assertEqual(self.run_formcounts(bmw_carplay_namedflag()), ('namedflag', 0, 0, 0))
         self.assertEqual(self.run_formcounts(idx_slot), ('select', 1, 0, 0))
         self.assertEqual(self.run_formcounts(bmw_carplay_select()), ('select', 1, 0, 0))   # exact 006: counts set by precedence
+        # a named layout's header decides the encoding: index shapes in the same file are not its CarPlay slot
+        self.assertEqual(self.run_formcounts(bmw_carplay_namedflag() + bmw_carplay_1607()), ('namedflag', 0, 0, 0))
+        self.assertEqual(self.run_formcounts(bmw_carplay_1703() + bmw_carplay_1607()), ('plain1703', 0, 0, 0))
         self.assertEqual(self.run_formcounts(a4a_ref()), ('none', 0, 0, 0))
         self.assertEqual(self.run_formcounts(idx_slot + bmw_carplay_1607()), ('none', 1, 1, 0))  # early exit: no panel pass
         self.assertEqual(self.run_formcounts(bmw_carplay_1607() + bmw_carplay_ref()), ('none', 0, 2, 0))

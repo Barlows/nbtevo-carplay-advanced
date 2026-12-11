@@ -37,6 +37,14 @@ class LayoutCounts(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('none selects=0 slots=0 panels=0', r.stdout)
 
+    def test_oversize_file(self):
+        with tempfile.NamedTemporaryFile(suffix='.pbw') as f:
+            f.write(b'\0' * ((1 << 20) + 1))
+            f.flush()
+            r = self.run_tool(f.name)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('oversize', r.stdout)
+
     def test_literal_slot_and_panel(self):
         slot = bytes.fromhex('08151002100210021a0b12090a072a051d00006144'
                              '1a0a0a0408cd8701120220041a090a0308a02012022001')
