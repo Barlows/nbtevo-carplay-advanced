@@ -204,25 +204,67 @@ inline u32 patchFixed(const u8 *b, u32 n, u8 *out) {
 // smallScreenW. (A third constant group, the small screen, has screenW = smallScreenW = 972: no side panel there, and the changes
 // below change nothing on it.)
 
-// The common LT_State_CarPlay state, by its header (field 1: the name): exactly one top-level state starts with hdr. Its message is
-// b[s..e). The file is a list of field-1 messages.
-inline bool stateRange(const u8 *b, u32 n, const u8 *hdr, u32 hn, u32 &s, u32 &e) {
-  u32 i = 0, cnt = 0;
+// Advance over the top-level fields to the next field-1 (state) message: 1 = [s,e) is a state, 0 = clean end, -1 = malformed.
+// Other well-formed fields (varint, fixed32/64, length-delimited) are skipped: a layout that carries one beside its states is
+// still the layout it says it is, while a malformed field refuses the file outright.
+inline int nextState(const u8 *b, u32 n, u32 &i, u32 &s, u32 &e) {
   while (i < n) {
-    u32 tag, len;
-    if (!varint(b, n, i, tag) || tag != 0x0a || !varint(b, n, i, len) || len > n - i)
-      return false;
-    u32 k = 0;
-    while (k < hn && k < len && b[i + k] == hdr[k])
+    u32 tag, p = i;
+    if (!varint(b, n, p, tag))
+      return -1;
+    switch (tag & 7) {
+      case 2: {
+        u32 len;
+        if (!varint(b, n, p, len) || len > n - p)
+          return -1;
+        if (tag == 0x0a) {
+          s = p;
+          e = p + len;
+          i = e;
+          return 1;
+        }
+        i = p + len;
+        break;
+      }
+      case 0: {
+        u32 v;
+        if (!varint(b, n, p, v))
+          return -1;
+        i = p;
+        break;
+      }
+      case 1:
+        if (p + 8 > n)
+          return -1;
+        i = p + 8;
+        break;
+      case 5:
+        if (p + 4 > n)
+          return -1;
+        i = p + 4;
+        break;
+      default:
+        return -1;
+    }
+  }
+  return 0;
+}
+// The common LT_State_CarPlay state, by its header (field 1: the name): exactly one top-level state starts with hdr. Its message is
+// b[s..e). Other top-level fields are skipped (nextState); a malformed one refuses the file.
+inline bool stateRange(const u8 *b, u32 n, const u8 *hdr, u32 hn, u32 &s, u32 &e) {
+  u32 i = 0, cnt = 0, s0, e0;
+  int r;
+  while ((r = nextState(b, n, i, s0, e0)) == 1) {
+    u32 len = e0 - s0, k = 0;
+    while (k < hn && k < len && b[s0 + k] == hdr[k])
       k++;
     if (k == hn) {
-      s = i;
-      e = i + len;
+      s = s0;
+      e = e0;
       cnt++;
     }
-    i += len;
   }
-  return cnt == 1;
+  return r == 0 && cnt == 1;
 }
 
 // HMI 006_017_006: the common slot is already "vec3(IsCarPlayFullscreen ? screenW : smallScreenW, defaultD, eParam_WidgetHeight)"
@@ -410,12 +452,9 @@ inline Form findIndexForm(const u8 *b, u32 n, Slot &sl) {
   sl.selects = sl.slots = sl.panels = 0;
   u32 selects = 0, slots = 0, ss = 0, se = 0, w = 0, wvs = 0, wvl = 0, wlit = 0, wp = 0;
   Form form = kFsNone;
-  for (u32 i = 0; i < n;) {
-    u32 tag, len;
-    if (!varint(b, n, i, tag) || tag != 0x0a || !varint(b, n, i, len) || len > n - i)
-      return kFsNone;
-    u32 s = i, e = i + len;
-    i = e;
+  u32 i = 0, s = 0, e = 0;
+  int r;
+  while ((r = nextState(b, n, i, s, e)) == 1) {
     for (u32 p = s; p + sizeof kVec3 <= e; p++) {
       if (!sameBytes(b + p, kVec3, sizeof kVec3))
         continue;
@@ -455,6 +494,8 @@ inline Form findIndexForm(const u8 *b, u32 n, Slot &sl) {
         return kFsNone;
     }
   }
+  if (r < 0)  // a malformed top-level field: refused, however good the slots found so far look
+    return kFsNone;
   if (selects == 1 && slots == 0)
     return kFsSelect;
   if (selects != 0 || slots != 1)
@@ -467,7 +508,7 @@ inline Form findIndexForm(const u8 *b, u32 n, Slot &sl) {
     if (!refOperand(b, se, q, i0, k0, v0, l0, q) || k0 != 4 || (!wlit && i0 != w))
       continue;
     if (q + sizeof kLitZero > se || !sameBytes(b + q, kLitZero, sizeof kLitZero) ||
-        !refOperand(b, se, q + sizeof kLitZero, i2, k2, v2, l2, q))
+        !refOperand(b, se, q + sizeof kLitZero, i2, k2, v2, l2, q) || k2 != 4)
       continue;
     panels++;
     sl.panels = panels;

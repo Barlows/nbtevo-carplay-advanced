@@ -196,22 +196,22 @@ def state_1607(*body, id=21238):
     return ld(1, ld(1, vi(1, id)) + b''.join(body))
 
 
-def bmw_carplay_1607(slot_w=None, panel_x=None, slot_extra=None):
+def bmw_carplay_1607(slot_w=None, panel_x=None, slot_extra=None, panel_h=None):
     slot_w = lit(900.0) if slot_w is None else slot_w
     panel_x = nref(19001) if panel_x is None else panel_x
     slot = vec3(slot_w, nref(17357), slot_extra if slot_extra is not None else nref(8416, 1))
-    panel = vec3(panel_x, lit(0), nref(17263))
+    panel = vec3(panel_x, lit(0), panel_h if panel_h is not None else nref(17263))
     return state_1607(ld(4, ld(1, ld(2, b'spec') + ld(2, slot + panel))))
 
 
 # HMI ID5_1703-490-1650HA Build 79 (BMW F22, issue #40): names as indices (as 1607), the CarPlay state shaped as 1703 Build 139's
 # (the slot's width the reference smallScreenW); the indices are Build 79's
-def bmw_carplay_ref(slot_w=None, panel_x=None, slot_h=None, id=26192, w=23606):
+def bmw_carplay_ref(slot_w=None, panel_x=None, slot_h=None, id=26192, w=23606, panel_h=None):
     slot_w = nref(w) if slot_w is None else slot_w
     panel_x = nref(w) if panel_x is None else panel_x
     slot = vec3(slot_w, nref(21653), nref(4272, 1) if slot_h is None else slot_h)
     size = vec3(nref(21546), nref(21653), nref(3499))           # the panel's size: no own (kind 1) height, not a slot
-    panel = vec3(panel_x, lit(0), nref(21540))
+    panel = vec3(panel_x, lit(0), panel_h if panel_h is not None else nref(21540))
     return state_1607(ld(4, ld(1, ld(2, b'spec') + ld(2, slot + size + panel))), id=id)
 
 
@@ -317,6 +317,14 @@ class Layout(unittest.TestCase):
         decodes_fully(self, out)
         self.assertIsNone(self.run_h('bmw1607', out))                       # already changed: refused
 
+    def test_bmw1607_with_other_top_level_fields(self):
+        extra = vi(2, 7) + varint(4 << 3 | 5) + b'\x01\x02\x03\x04'
+        tail = ld(3, b'junkjunk') + varint(5 << 3 | 1) + b'\x01\x02\x03\x04\x05\x06\x07\x08'
+        src = extra + bmw_carplay_1607() + tail
+        out = self.run_h('bmw1607', src)
+        self.assertEqual(out, extra + bmw_carplay_1607(slot_w=lit(1440.0), panel_x=lit(2000.0)) + tail)
+        decodes_fully(self, out)
+
     def test_bmw1607_refuses_unexpected(self):
         self.assertIsNone(self.run_h('bmw1607', state_1607(ld(2, vi(1, 7)), id=21239)))   # no CarPlay state
         self.assertIsNone(self.run_h('bmw1607', bmw_carplay_1607() * 2))               # two CarPlay states
@@ -396,6 +404,16 @@ class Layout(unittest.TestCase):
         self.assertEqual(self.run_formcounts(bmw_carplay_1607() + bmw_carplay_ref()), ('none', 0, 2, 0))
         slot_only = state_1607(ld(4, ld(1, ld(2, b'spec') + ld(2, vec3(lit(900.0), nref(17357), nref(8416, 1))))))
         self.assertEqual(self.run_formcounts(slot_only), ('none', 0, 1, 0))   # the slot, but no panel in its state
+        # the panel's third operand is a constant on every known layout: an own-parameter height there is not the panel
+        self.assertEqual(self.run_formcounts(bmw_carplay_1607(panel_h=nref(17263, 1))), ('none', 0, 1, 0))
+        self.assertEqual(self.run_formcounts(bmw_carplay_ref(panel_h=nref(21540, 1))), ('none', 0, 1, 0))
+        # other well-formed top-level fields beside the states are skipped; a malformed one refuses the file
+        extra = vi(2, 7) + varint(4 << 3 | 5) + b'\x01\x02\x03\x04'
+        tail = ld(3, b'junkjunk') + varint(5 << 3 | 1) + b'\x01\x02\x03\x04\x05\x06\x07\x08'
+        self.assertEqual(self.run_formcounts(extra + bmw_carplay_1607() + tail), ('lit', 0, 1, 1))
+        self.assertEqual(self.run_formcounts(extra + bmw_carplay_namedflag()), ('namedflag', 0, 0, 0))
+        self.assertEqual(self.run_formcounts(bmw_carplay_1607() + b'\xff'), ('none', 0, 1, 0))   # truncated field after the slot
+        self.assertEqual(self.run_formcounts(b'\xff' + bmw_carplay_1607()), ('none', 0, 0, 0))   # malformed before it
 
     def test_bmw006_synthetic(self):
         def ix(i, kind):
