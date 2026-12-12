@@ -6,6 +6,7 @@
 #
 # Run it from a computer (macOS or Linux, POSIX sh + OpenSSH), in the folder with plugin/:
 #     sh carplay-advanced.sh install [--host root@169.254.199.99] [--dry-run] [--restart-hmi]
+# On Windows: carplay-advanced.exe install [...] (tools/winexe: runs this same script with its own shell, tools and SSH client).
 # It checks plugin/, opens one SSH connection (one password prompt), uploads itself and plugin/ to /fs/sda1/opt/carplay-advanced-upload
 # on hu-omap (every file read back and compared), runs itself there, removes the upload and copies the run's backup to BACKUP/.
 # On the head unit itself (QNX /bin/sh, root): sh carplay-advanced.sh install --payload <folder with the plugin files>;
@@ -26,7 +27,10 @@ LC_ALL=C
 export LC_ALL
 umask 022
 
-VERSION=2.0.0-beta.5
+VERSION=2.0.0-beta.6
+# how the user runs this installer on the computer (for the hints it prints): carplay-advanced.exe on Windows sets CPA_EXE
+RUN_AS='sh carplay-advanced.sh'
+[ -z "${CPA_EXE:-}" ] || RUN_AS=carplay-advanced.exe
 REMOTE_NODE=/net/hu-omap
 STAGE=/fs/sda1/opt/carplay-advanced-upload            # upload folder on hu-omap (runs from a computer), removed afterwards
 SSH_HOST=root@169.254.199.99                          # the head unit over ENET (sshd on hu-jacinto)
@@ -473,9 +477,9 @@ restart_unit() {
 }
 
 usage() {
+    echo "CarPlay Advanced Settings installer $VERSION (NBT Evo iDrive 5 / iDrive 6)"
+    echo "Usage: $RUN_AS install|uninstall|status|restart|check|hud-probe|safe-off|wifi-key [options]"
     cat <<'EOF'
-CarPlay Advanced Settings installer 2.0.0-beta.5 (NBT Evo iDrive 5 / iDrive 6)
-Usage: sh carplay-advanced.sh install|uninstall|status|restart|check|hud-probe|safe-off|wifi-key [options]
   wifi-key --pubkey <file> | --remove
                         SSH over the head unit's own Wi-Fi, for the iPhone installer app: --pubkey adds the app's public key
                         (one ssh-rsa line, the app's "Export key") and starts the plugin's second sshd on 172.16.224.1:61022,
@@ -628,6 +632,7 @@ if [ "$(uname -s)" != QNX ]; then
     [ -z "$PAYLOAD" ] || die '--payload is for runs on the head unit; from a computer the plugin files come from plugin/.'
     [ -z "$SOFTWARE" ] || die '--hmi is for runs on the head unit; from a computer the software is found by hash.'
     HERE=$(cd "$(dirname "$0")" && pwd)
+    CR=$(printf '\r')                  # a Windows console ends typed answers with CR LF: dropped after each read from /dev/tty
     # -------- how the computer prints: a heading per step, a mark per result, the head unit's lines indented; colours only on a
     # terminal (NO_COLOR turns them off). The head unit's own log (operation.log in the backup) keeps every line as it was.
     if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
@@ -835,7 +840,7 @@ EOF
     # answers go into the saved output (they settle the layout where the terminal's own answers do not). Only on a terminal.
     ask_seen() {    # ask_seen <where>: y / n / ? from the terminal
         printf '    %s: do you see the white square / TEST? [y/n/?] ' "$1"
-        as_a=; read -r as_a < /dev/tty || as_a=?
+        as_a=; read -r as_a < /dev/tty || as_a=?; as_a=${as_a%"$CR"}
         case "$as_a" in [Yy]*) echo y ;; [Nn]*) echo n ;; *) echo '?' ;; esac
     }
     hud_visual_check() {
@@ -846,7 +851,7 @@ EOF
         step 'Visual check: what the cluster and the HUD show'
         say 'Stop any route first (the BMW navigation or CarPlay would draw over the test pictures). Each picture stays until you answer.'
         printf '\n  Start the visual check? [Y/n] '
-        vc_a=; read -r vc_a < /dev/tty || vc_a=n
+        vc_a=; read -r vc_a < /dev/tty || vc_a=n; vc_a=${vc_a%"$CR"}
         case "$vc_a" in ''|[Yy]*) ;; *) say 'Visual check skipped.'; return 0 ;; esac
         echo '--- visual check (your answers) ---' >> "$WORK/out"
         for vc in '6wa:6WA layout (BMW F-series old cluster) on 82/00' 'mini:MINI F54 picture box on 82/00' \
@@ -902,7 +907,7 @@ EOF
             kill "$rb_pid" 2>/dev/null || :
             sed -n "$((rb_shown + 1)),\$p" "$rb_out" | show_remote
             note "The head unit did not confirm the restart in $REBOOT_CONFIRM_S s. What was installed is complete: restart the head unit by"
-            note 'hand (ignition off and on), or run: sh carplay-advanced.sh restart'
+            note "hand (ignition off and on), or run: $RUN_AS restart"
             return 3
         fi
         rb_rc=0; wait "$rb_pid" || rb_rc=$?
@@ -1238,7 +1243,7 @@ Result: (what the cluster / HUD shows: arrow, distance, street, lanes)"
                         say 'Installing with the scanned addresses (--yes).'
                     elif [ -t 0 ] && [ -r /dev/tty ]; then
                         printf '\n  Your HMI is not supported yet; install the full plugin with the scanned addresses? [y/N] '
-                        answer=; read -r answer < /dev/tty || answer=n
+                        answer=; read -r answer < /dev/tty || answer=n; answer=${answer%"$CR"}
                         case "$answer" in [Yy]*) ;; *) printf '\n'; report_scanned; say 'Nothing was installed.'; exit 1 ;; esac
                     else
                         report_scanned
@@ -1274,7 +1279,7 @@ Result: (what the cluster / HUD shows: arrow, distance, street, lanes)"
         row 'Where' "$gen, ${hmi_version:-unknown} at $SSH_HOST"
         row 'Backup' 'every file it replaces is backed up first; "uninstall" puts it all back'
         printf '\n  Proceed with the installation? [Y/n] '
-        answer=; read -r answer < /dev/tty || answer=n
+        answer=; read -r answer < /dev/tty || answer=n; answer=${answer%"$CR"}
         case "$answer" in ''|[Yy]*) ;; *) printf '\n'; say 'Nothing was installed.'; exit 1 ;; esac
     fi
 
@@ -1404,10 +1409,10 @@ Result: (what the cluster / HUD shows: arrow, distance, street, lanes)"
             fi
             if [ "$ASSUME_YES" -eq 0 ] && [ -t 0 ] && [ -r /dev/tty ]; then
                 printf '  Restart the head unit now? [Y/n] '
-                answer=; read -r answer < /dev/tty || answer=n
-                case "$answer" in ''|[Yy]*) RESTART=1 ;; *) say 'Not restarted. Later: sh carplay-advanced.sh restart' ;; esac
+                answer=; read -r answer < /dev/tty || answer=n; answer=${answer%"$CR"}
+                case "$answer" in ''|[Yy]*) RESTART=1 ;; *) say "Not restarted. Later: $RUN_AS restart" ;; esac
             else
-                say 'Restart it with: sh carplay-advanced.sh restart'
+                say "Restart it with: $RUN_AS restart"
             fi
         fi
     fi

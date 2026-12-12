@@ -229,8 +229,10 @@ driver the arrows hook into) by hash; an unknown one only gets a note.
 - **SSH access on the head unit.** The NBT Evo's SSH server (root login over ENET, `169.254.199.99`) must be enabled; on most
   units it is not by default. The installer does everything over that connection.
 - **For the menu: the car coded with A4A** (apps), so the HMI loads app plugins. CarPlay itself activated and working.
-- A **Mac or Linux computer** with `ssh` (OpenSSH), an **ENET cable** (OBD to Ethernet), and the ignition on. macOS gives the
-  cable a link-local `169.254.x.x` address by itself; on Linux set that wired connection's IPv4 method to "Link-Local Only"
+- A **Mac, Linux or Windows computer**, an **ENET cable** (OBD to Ethernet), and the ignition on. On a Mac or Linux the installer
+  is the shell script and needs `ssh` (OpenSSH); on Windows it is `carplay-advanced.exe` and needs nothing else (see
+  [Install from Windows](#install-from-windows)). macOS and Windows give the cable a link-local `169.254.x.x` address by
+  themselves; on Linux set that wired connection's IPv4 method to "Link-Local Only"
   (`nmcli connection modify <name> ipv4.method link-local`).
 
 ## Install
@@ -278,6 +280,27 @@ Options: `--hud` / `--full`, `--cluster chs|most|kombi|both` (where the turn arr
 What changes on the head unit: the plugin folder, the settings folder, the clusterhud folder, and **one line** in the boot script
 (removed again by uninstall). Everything else happens while the head unit runs and is gone after a restart once the plugin is
 removed.
+
+### Install from Windows
+
+Unpack the release zip and keep `carplay-advanced.exe` in that folder, next to `carplay-advanced.sh` and `plugin/`.
+
+- **Double-click** `carplay-advanced.exe`: it asks what to do (install, install and restart, status, uninstall, restart, check,
+  leave safe mode) and keeps the window open at the end.
+- Or from a Command Prompt or PowerShell in that folder, with the same actions and options as above:
+
+```bat
+carplay-advanced.exe install
+carplay-advanced.exe install --dry-run
+carplay-advanced.exe status
+```
+
+The program runs the same `carplay-advanced.sh` with its own shell, its own SSH client and the few tools the script needs, so a
+Windows install does exactly what a Mac install does, with the same questions, backups in `BACKUP/` and summary. It needs no Git
+Bash, WSL or OpenSSH. It records the head unit's host key in `%USERPROFILE%\.ssh\known_hosts`, as `ssh` does.
+
+Windows may warn about an unknown publisher (SmartScreen: *More info* > *Run anyway*): the program is not signed. It is built
+from `tools/winexe` (`tools/winexe/build.sh`, Go); the source and the build are in this repository.
 
 ### Install with NBTApps
 
