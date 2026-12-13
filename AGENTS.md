@@ -208,10 +208,11 @@ boot.sh (from /bin/start_screen.sh): path-manager links for the layout, carplay.
   (`mmap` RWX, copy, write the words into the copy, then map it over the original). Every word is compared with its expected
   original first (a word that already has the new value counts as done); **nothing is written if any differs**.
 - **`kBuilds`**: per build `touchFn`, `ctlSetFn`, `ctlProxy`, `playFn`, `playObj`, the `CTouchData` offsets, tilt words, fullscreen
-  words, the MINI layout kind (`pbw`) and the ini flag. The BMW common layout has no per-build value: `pbw::commonForm` finds its
-  CarPlay slot at every start (006's flag-keyed select, 1703 Build 139's named slot, 1703 Build 79's reference width, 1607's literal
-  width). A scanned build needs no layout line; `build.tab` still carries the scan's old `pbwBmw` line, which the plugin ignores
-  (the known builds' `scan` hashes were taken with it).
+  words, the MINI layout kind (`pbw`, kept for the `build.tab` scan hashes and ignored) and the ini flag. Neither brand has a
+  per-build layout value: `pbw::commonForm` finds the BMW common layout's CarPlay slot at every start (006's flag-keyed select,
+  1703 Build 139's named slot, 1703 Build 79's reference width, 1607's literal width) and `pbw::miniForm` the MINI layout's (006's
+  index-encoded 844 slot, 1703's named one). A scanned build needs no layout line; `build.tab` still carries the scan's old
+  `pbwBmw` and `pbw` lines, which the plugin ignores (the known builds' `scan` hashes were taken with them).
 
 | Build | `handleTouchInput` | controller send | track send | `CTouchData` list / time / origin |
 |---|---|---|---|---|
@@ -243,8 +244,9 @@ boot.sh (from /bin/start_screen.sh): path-manager links for the layout, carplay.
     header, which confirms it in the car.
   - No `CARPLAY_FULLSCREEN` flag reads (no `ldrb [rN, #0x108]` in the activity). Its common layout names everything by index
     (below); `pbw::patchCommonShape` finds the literal slot and the side-panel position by shape (Barlows' 1607 patch, PR #18; the
-    same matcher as 1703 Build 79's reference slot) and widens them (`pbw 0, ini 1`): full screen on a BMW (tested in the F20), off
-    on a MINI. The common layout's form is found at every start; there is no per-build layout number any more.
+    same matcher as 1703 Build 79's reference slot) and widens them (`ini 1`): full screen on a BMW (tested in the F20), off on a
+    MINI (`miniForm` finds neither MINI pattern there). The common layout's form is found at every start; there is no per-build
+    layout number any more.
   - `tests/test_builds.py` checks the tables without firmware, and with `CPA_HMI_1607` every 1607 value against the file.
 - **1903-490 Build 41** (`ID5_1903-490-1837J Build 41`, `NBTevo_ID5_1903_Release`, head unit `NBTevo_Q18491I`; 1.2.11, issues #9 / #10),
   from the stock HmiMain3D (`027cf939...`, attached to issue #10, with the car's install backup: layouts, carplay.ini, mm-ipod,
@@ -350,8 +352,8 @@ matches the same way; a 0.0f position or a constant (not own) height does not (A
 in place (the fixed32 is written with memcpy after the rewrite: `rewrite()` replaces only length-delimited values, and a `Rep` on it
 changes nothing), and the panel's x reference becomes the literal 2000.0 (one byte longer, lengths recomputed) -> 202,555 bytes
 (`62ba4c59...` in the car). No name, state index or width value is needed; two such slots, no panel, or a panel before the slot are
-refused. The MINI layout (17 KB) has no CarPlay state of this shape: `pbw 0`,
-a MINI of this build keeps the option off. Its `carplay.ini` (Version 1.09, `Model=F20-NBTEvo-0716`) has only the BMW sections
+refused. The MINI layout (17 KB) has no CarPlay state of this shape (`miniForm` finds neither pattern in it), so a MINI of this
+build's option switches back off. Its `carplay.ini` (Version 1.09, `Model=F20-NBTEvo-0716`) has only the BMW sections
 900_540 and 800_480, which `iniwide.h` widens (`ini 1`; in the car the working copy became Width 1280, PhysicalWidth 208, dstw 1280),
 plus its own `[TouchScreen]` and a 4096 x 4096 `[TouchPadInput]` (the plugin's touchpad section replaces it in the working copy).
 `check` recognises the layout by the same shape (the literal slot, its width 1440 once widened), not as "no CarPlay slot found".
@@ -427,7 +429,7 @@ the word.
   `vec3(reference, 0.0, reference)`. It writes 1440.0 over the slot and replaces the panel's x reference with the literal 2000
   (+1 byte). `rewrite()` replaces only length-delimited values, so the fixed32 float is memcpy'd in after the rewrite (as
   `patchFixed` does); doing both as `Rep`s silently leaves the width unchanged. The MINI layout of this build has no CarPlay state
-  of this shape, so `pbw 0` and a MINI keeps the option off. Tested in the car (issue #8): 8.8" 1280 x 480, picture complete,
+  of this shape (`miniForm` finds neither pattern there), so a MINI keeps the option off. Tested in the car (issue #8): 8.8" 1280 x 480, picture complete,
   panel gone.
 - **Size** (`iniwide.h`, `Wide`): the BMW sections become 007_047_001's own full-width sections: `900_540` -> 1440 x 540
   (`PhysicalWidth=242`, `dstw=1440`), `800_480` -> 1280 x 480 (208, `dstw=1280`). Both widths are multiples of 16; the heights stay. The
@@ -1190,7 +1192,7 @@ as an argument (macOS's sh brace-expands it inside `-c`).
 | `test_rghook_lanes.py` | `rghook.c` lane decoding into the routeguidance file; lane sets and maneuvers kept by index on a long route, the store full |
 | `test_rghook_link.py` | `rghook.c`'s `read()` / `write()` on a socket pair: the driver gets the stream in order with every route-guidance packet replaced, for reads down to 9 bytes and chunks down to 1; one longer than the hold buffer goes on as it is; packets written in pieces (header alone, header cut, 1-byte writes) and short transport writes leave renumbered and whole |
 | `test_builds.py` | `kBuilds` and `src/tilt_*.json` without firmware: the same 19 places and new code in every build, every branch lands where meant, the 1607 entry and its installer rows; with `CPA_HMI_1607` (the plain HmiMain3D of 1607 Build 153) every 1607 value against the file: tilt originals, hook entries, `CTouchData` loads, the controller send's call and proxy, the playback call, the display-state getter (`kFsCode1607`: vtable slot 18, its constant body, the word); with `CPA_HMI_1903` (1903-490 Build 41) the 1903 entry the same way, the seven flag-code words included |
-| `test_layout.py` | `pbwpatch.h` and `iniwide.h`: synthetic layouts and carplay.ini files; with `CPA_LAYOUTS` (a folder with the package's files, e.g. IDEmu's `cache/bmw-layouts/<build>/...`) the real MINI and common layouts of both builds and carplay.ini, outputs pinned by SHA-256; `hasFullscreenNamed` on a synthetic 1903-like layout, and with `CPA_LAYOUTS/1903/...` the car's common layout of issue #10; `patchCommonShape`: synthetic CarPlay states of both forms (the literal slot of 1607, the reference slot of 1703 Build 79) widened, each found with other indices too and the literal with another design width (972), refused again once wide; a literal 0.0 / A4A's 819 slot with a constant height / a panel whose third operand is own / two slots / a slot without the panel / two panels / a panel before the slot / 1703 Build 139's named layout refused; other well-formed top-level fields beside the states skipped (the widened file preserves them byte-identical), a malformed one refused, and with `CPA_LAYOUTS/1607/...` the car's file (`ee50dd54...` -> `62ba4c59...`); `commonForm` on every synthetic form (select, named flag, named plain, reference, literal, none), on two slots (ambiguous, refused) and on the precedence (006's exact pattern wins over a shape slot; an indexed select plus a literal or reference slot is refused; a named layout wins over an index-shaped slot in the same file, the index scan being skipped there); the named write through the detector's places (`bmwplain`) is byte-identical to `patchCommon1703` |
+| `test_layout.py` | `pbwpatch.h` and `iniwide.h`: synthetic layouts and carplay.ini files; with `CPA_LAYOUTS` (a folder with the package's files, e.g. IDEmu's `cache/bmw-layouts/<build>/...`) the real MINI and common layouts of both builds and carplay.ini, outputs pinned by SHA-256; `hasFullscreenNamed` on a synthetic 1903-like layout, and with `CPA_LAYOUTS/1903/...` the car's common layout of issue #10; `patchCommonShape`: synthetic CarPlay states of both forms (the literal slot of 1607, the reference slot of 1703 Build 79) widened, each found with other indices too and the literal with another design width (972), refused again once wide; a literal 0.0 / A4A's 819 slot with a constant height / a panel whose third operand is own / two slots / a slot without the panel / two panels / a panel before the slot / 1703 Build 139's named layout refused; other well-formed top-level fields beside the states skipped (the widened file preserves them byte-identical), a malformed one refused, and with `CPA_LAYOUTS/1607/...` the car's file (`ee50dd54...` -> `62ba4c59...`); `commonForm` on every synthetic form (select, named flag, named plain, reference, literal, none), on two slots (ambiguous, refused) and on the precedence (006's exact pattern wins over a shape slot; an indexed select plus a literal or reference slot is refused; a named layout wins over an index-shaped slot in the same file, the index scan being skipped there); the named write through the detector's places (`bmwplain`) is byte-identical to `patchCommon1703`; `miniForm`/`applyMini` on pattern files for both MINI forms (the named pattern wins if both appear; byte-identical to `patch`/`patchFixed`), and `none` on the 1607 and common-1703 synthetics |
 | `test_layout_counts.py` | `tools/layout_counts.sh`: no files is a usage error; an empty file is `none selects=0 slots=0 panels=0`; a literal slot + panel wrapped in one state is `lit selects=0 slots=1 panels=1`; a file at/over the plugin's 2 MiB cap prints `oversize` |
 | `test_fs_code.py` | `tools/fs_code.py`: a non-ELF is refused; with `CPA_HMI_1607` the whole chain (name, typeinfo, vtable 0x29c3ef8 with 95 slots, slot 18, the getter) and the printed line `{ 0x8b4980, 0xe3a00001, 0xe3a00002 }` |
 | `test_kombi.py` | `kombi.h` against a fake KOMBI on 127.0.0.1: headers, sequences, rejection, cookies, reconnect, probe, the clear's pid check, mappings, the lane row kept through a short gap and sent on its second tick; the street by width (the width table, USPS's list as ghackt sent it, each stage, exits on every exit maneuver, the ruler) |

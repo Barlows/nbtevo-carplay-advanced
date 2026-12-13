@@ -526,7 +526,7 @@ struct Build {
   const Word *fs;
   u32 fsN;     // full-screen words: the CARPLAY_FULLSCREEN flag reads forced on, or (1607, 1703 Build 79) CarPlay's
                // full-screen state word; 0 = nothing
-  u32 pbw;     // MINI layout: 1 = pbw::patch (006, IsCarPlayFullscreen ?), 2 = pbw::patchFixed
+  u32 pbw;     // MINI layout kind from the table/tab (1 = patch, 2 = patchFixed); kept for the scan hashes, ignored: miniForm finds it from the file
   u32 ini;     // 1 = carplay.ini full width too (iniwide.h: 1184 on the MINI, 1440 / 1280 on a BMW); 0 = layout only
 };
 // clang-format off
@@ -1445,10 +1445,11 @@ bool brandMini() {
   }
   return g_brand == 1;
 }
-// Full screen is possible on this brand/build: a MINI needs one of its two layout patches (pbw); the BMW common layout's form is
-// found at every start (the 006-family flag-keyed slot, 1703 Build 139's, 1703 Build 79's, 1607's), so any build of the table tries it.
+// Full screen is possible on this brand/build: both brands' layout forms are found from the file at every start (BMW common:
+// pbw::commonForm; MINI: pbw::miniForm), so any build of the table tries it and a form it cannot widen logs why and switches back
+// off. The Build pbw field is kept for the scan's build.tab (its hashes were taken with it) and ignored here, as pbwBmw was.
 bool fsAvailable() {
-  return g_build && (brandMini() ? g_build->pbw != 0 : true);
+  return g_build && true;
 }
 // MINI: writes kSsmFs from the original MINI layout and links both MINI paths (kSsmPaths) to it. BMW: the same with the common layout
 // (kSsmCommonFs, kSsmCommonPaths), or on 006_017_006 only checks that the common layout already has the full-width slot. The original
@@ -1488,10 +1489,14 @@ bool fullscreenLayout() {
     close(fd);
     pbw::Slot sl;
     pbw::Form form = b && o && n < cap && !mini ? pbw::commonForm(b, n, sl) : pbw::kFsNone;
-    if (!mini) {
+    pbw::MiniForm miniF = mini && b && n < cap ? pbw::miniForm(b, n) : pbw::kMiniNone;
+    {
       char fb[160];
-      snprintf(fb, sizeof fb, "CarPlayMenu: fullscreen: common layout form %s (selects %u, slots %u, panels %u)",
-               pbw::formName(form), sl.selects, sl.slots, sl.panels);
+      if (mini)
+        snprintf(fb, sizeof fb, "CarPlayMenu: fullscreen: MINI layout form %s", pbw::miniFormName(miniF));
+      else
+        snprintf(fb, sizeof fb, "CarPlayMenu: fullscreen: common layout form %s (selects %u, slots %u, panels %u)",
+                 pbw::formName(form), sl.selects, sl.slots, sl.panels);
       logLine(fb);
     }
     if (!mini && (form == pbw::kFsSelect || form == pbw::kFsNamedFlag)) {  // the HMI's own full-width slot: nothing to write
@@ -1509,7 +1514,7 @@ bool fullscreenLayout() {
     u32 m = 0;
     if (b && o && n < cap) {
       if (mini)
-        m = g_build->pbw == 2 ? pbw::patchFixed(b, n, o) : pbw::patch(b, n, o);
+        m = pbw::applyMini(b, n, miniF, o);
       else if (form == pbw::kFsRef || form == pbw::kFsLit)
         m = pbw::applyForm(b, n, sl, form, o);
       else if (form == pbw::kFsPlain1703)

@@ -195,6 +195,28 @@ inline u32 patchFixed(const u8 *b, u32 n, u8 *out) {
   return r;
 }
 
+// The MINI layout's form, from the file: the 006 MINI slot (its width the literal 844 as an index-named operand, widened by
+// patch() to a select) or the 1703 MINI slot (the same 844 as a named operand, widened in place by patchFixed()). The two patterns
+// are in different encodings (indices vs strings), so a real file carries at most one; if both somehow appear, the named one wins.
+enum MiniForm { kMiniNone, kMiniSelect, kMiniFixed };
+inline const char *miniFormName(MiniForm f) {
+  switch (f) {
+    case kMiniSelect: return "select";
+    case kMiniFixed: return "fixed";
+    default: return "none";
+  }
+}
+inline MiniForm miniForm(const u8 *b, u32 n) {
+  if (findOnce(b, n, kOld1703, sizeof kOld1703) && findOnce(b, n, kPanel1703, sizeof kPanel1703))
+    return kMiniFixed;
+  if (findOnce(b, n, kOld, sizeof kOld))
+    return kMiniSelect;
+  return kMiniNone;
+}
+inline u32 applyMini(const u8 *b, u32 n, MiniForm f, u8 *out) {
+  return f == kMiniFixed ? patchFixed(b, n, out) : f == kMiniSelect ? patch(b, n, out) : 0;
+}
+
 // ---- BMW ------------------------------------------------------------------------------------------------------------------------
 // The brand packages of BMW (bmw/), BMW i (bmwi/) and Rolls-Royce (rr/) have no LT_State_CarPlay of their own for iDrive 5 (bmw/id5
 // has no Spec_State_Merged.pbw at all; rr/id5 has one without it), so the HMI uses the state in its common layout,

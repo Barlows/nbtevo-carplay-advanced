@@ -36,6 +36,7 @@ int main(int argc, char **argv) {  // mode in out
   const char *w = 0, *k = argv[1];
   if (!strcmp(k, "mini006")) m = pbw::patch(b, n, o);
   else if (!strcmp(k, "mini1703")) m = pbw::patchFixed(b, n, o);
+  else if (!strcmp(k, "minapply")) m = pbw::applyMini(b, n, pbw::miniForm(b, n), o);  // file-driven dispatch
   else if (!strcmp(k, "bmw1703")) m = pbw::patchCommon1703(b, n, o);
   else if (!strcmp(k, "bmw1607") || !strcmp(k, "bmwref")) m = pbw::patchCommonShape(b, n, o);  // one matcher, both forms
   else if (!strcmp(k, "bmw006")) return pbw::hasFullscreen006(b, n) ? 0 : 3;
@@ -51,6 +52,9 @@ int main(int argc, char **argv) {  // mode in out
   } else if (!strcmp(k, "form")) {
     pbw::Slot sl;
     printf("%s\n", pbw::formName(pbw::commonForm(b, n, sl)));
+    return 0;
+  } else if (!strcmp(k, "miniform")) {
+    printf("%s\n", pbw::miniFormName(pbw::miniForm(b, n)));
     return 0;
   } else if (!strcmp(k, "formcounts")) {
     pbw::Slot sl;
@@ -275,6 +279,13 @@ class Layout(unittest.TestCase):
         name, sel, slo, pan = r.stdout.decode().strip().split()
         return name, int(sel), int(slo), int(pan)
 
+    def run_miniform(self, data):
+        src = self.d / 'in-miniform'
+        src.write_bytes(data)
+        r = subprocess.run([str(self.exe), 'miniform', str(src), str(self.d / 'out-miniform')], capture_output=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.decode().strip()
+
     def run_h(self, mode, data):
         src = self.d / ('in-' + mode)
         out = self.d / ('out-' + mode)
@@ -287,6 +298,34 @@ class Layout(unittest.TestCase):
         return out.read_bytes() if r.returncode == 0 else None
 
     # ---- synthetic ----------------------------------------------------------------------------------------------------------------
+    def test_mini_form_dispatch(self):
+        """miniForm finds the MINI layout's form from the file (006's index-encoded 844 slot, 1703's named 844 slot), so the
+        table's pbw guess is not consulted; applyMini writes exactly what patch/patchFixed write."""
+        old = bytes.fromhex('1a0b12090a072a051d000053441a0a0a040886b401')                    # kOld (006 MINI slot)
+        old1703 = bytes.fromhex('08151002100210021a0b12090a072a051d000053441a100a0a120864656661756c744412022004'
+                                '1a1b0a15121365506172616d5f57696467657448656967687412022001')  # kOld1703 (1703 MINI slot)
+        panel = bytes.fromhex('08151002100210021a140a0e120c736d616c6c53637265656e5712022004'
+                              '1a0b12090a072a051d00000000')                                  # kPanel1703
+
+        def fld1(payload):
+            out = bytearray(b'\x0a')
+            n = len(payload)
+            while n >= 0x80:
+                out.append((n & 0x7f) | 0x80)
+                n >>= 7
+            out.append(n)
+            return bytes(out) + payload
+
+        fixed, select = fld1(old1703 + panel), fld1(old)
+        self.assertEqual(self.run_miniform(fixed), 'fixed')
+        self.assertEqual(self.run_miniform(select), 'select')
+        self.assertEqual(self.run_miniform(fld1(old + old1703 + panel)), 'fixed')   # both patterns: the named one wins
+        self.assertEqual(self.run_miniform(bmw_carplay_1607()), 'none')
+        self.assertEqual(self.run_miniform(bmw_carplay_1703()), 'none')   # the common 1703 slot is a reference width, not the MINI 844
+        self.assertEqual(self.run_h('minapply', fixed), self.run_h('mini1703', fixed))
+        self.assertEqual(self.run_h('minapply', select), self.run_h('mini006', select))
+        self.assertIsNone(self.run_h('minapply', bmw_carplay_1607()))
+
     def test_bmw1703_synthetic(self):
         src = state('LT_State_Start', name('x')) + other_state_1703() + bmw_carplay_1703() + other_state_1703()
         out = self.run_h('bmw1703', src)
