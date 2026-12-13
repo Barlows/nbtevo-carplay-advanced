@@ -235,6 +235,7 @@ enum {
   OPT_FPS,
   OPT_EAG,
   OPT_GUIDED,
+  OPT_CLCARD,
   OPT_N
 };
 Option g_options[OPT_N] = {
@@ -270,6 +271,9 @@ Option g_options[OPT_N] = {
   { "hud_video_eager", 655, 656, "Picture when free", false },
   // 2.0.0-beta.7: the map player lets the area go while the iPhone guides no route (pipplayer.cpp chsGuiding); read every second
   { "hud_video_guided", 732, 733, "Map only while guiding", false },
+  // 2.0.0-beta.9: "Guidance in cluster": native guidance as "Guidance in HUD" (the same URLs and Guidance settings), drawn in the
+  // cluster's map area (hud_video's display 1, as "Map in cluster"; on the MINI digital cluster its junction view); hud_map_mode 3
+  { "hud_video", 740, 741, "CarPlay guidance in cluster", false },
 };
 const unsigned kActRestart = 9;
 bool g_media, g_padTilts;  // test switches media_gestures, touchpad_tilts
@@ -2262,7 +2266,7 @@ void urlFor(int k) {
   char url[128];
   snprintf(url, sizeof url, "%s/alt_screen_url", kCfgDir);
   unlink(url);
-  fileWrite(url, k == 2 ? (guideMode() == 1 ? kCardUrl : kGuideUrl) : kHudVideoUrl);
+  fileWrite(url, k >= 2 ? (guideMode() == 1 ? kCardUrl : kGuideUrl) : kHudVideoUrl);  // 2 and 3: guidance in HUD / in cluster
 }
 
 // ---- "HUD settings": the HUD map's settings and the tester options ---------------------------------------------------------------
@@ -2505,13 +2509,13 @@ void mapAreaFollow() {
 // (setProperty ENABLED, property 1). No new switch for the opt-in itself: hud_video is it, so cars that update keep their state.
 const unsigned kActMapUse = 524;
 const unsigned kMdlMapUse = 525;
-const unsigned kMapGated[] = { 157, 257, 265, 566, 169, 201, 217, 185, 221, 269 };  // components: the three places, size, scale, detail,
+const unsigned kMapGated[] = { 157, 257, 265, 743, 566, 169, 201, 217, 185, 221, 269 };  // components: the three places, size, scale, detail,
                                                                                  // colours, keep map near turns, black background
 int mapMode() {
   char p[128];
   int v[1];
   snprintf(p, sizeof p, "%s/hud_map_mode", kCfgDir);
-  return numsRead(p, v, 1) == 1 && v[0] >= 0 && v[0] <= 2 ? v[0] : 0;
+  return numsRead(p, v, 1) == 1 && v[0] >= 0 && v[0] <= 3 ? v[0] : 0;
 }
 void mapModeSet(int k) {
   char p[128], b[4] = { (char)('0' + k), '\n', 0, 0 };
@@ -2578,14 +2582,16 @@ void mapTicks() {
   char v[128];
   snprintf(v, sizeof v, "%s/hud_video", kCfgDir);
   bool on = flagGet(v);
-  bool card = on && mapMode() == 2;
+  bool card = on && mapMode() >= 2;  // guidance: 2 in the HUD, 3 in the cluster (where its picture goes: size 2 = the cluster)
   g_options[OPT_HUDVIDEO].on = on && !card && size != 2;
   g_options[OPT_CLMAP].on = on && !card && size == 2;
-  g_options[OPT_CARD].on = card;
-  int mode = on ? (card ? 2 : size == 2 ? 1 : 0) : mapMode();  // the radio buttons show where, also while the map is off
+  g_options[OPT_CARD].on = card && size != 2;
+  g_options[OPT_CLCARD].on = card && size == 2;
+  int mode = on ? (card ? (size == 2 ? 3 : 2) : size == 2 ? 1 : 0) : mapMode();  // the radio buttons show where, also while the map is off
   g_app->updateModel(g_options[OPT_HUDVIDEO].model, mode == 0);
   g_app->updateModel(g_options[OPT_CLMAP].model, mode == 1);
   g_app->updateModel(g_options[OPT_CARD].model, mode == 2);
+  g_app->updateModel(g_options[OPT_CLCARD].model, mode == 3);
   g_app->updateModel(kMdlMapUse, on);
   mapGate(on);
   pickTick(kMapSize, 2, size);
@@ -2593,7 +2599,7 @@ void mapTicks() {
   pickTick(kMapDpi, 3, dpi);
   pickTick(kMapDet, 5, det);
   pickTick(kGuide, 3, guideMode());
-  rowsShow(kRowsGuide, 1, mode == 2);  // "Guidance settings >" only while Guidance in HUD is the pick
+  rowsShow(kRowsGuide, 1, mode >= 2);  // "Guidance settings >" only while Guidance in HUD is the pick
   // Apple Maps / Waze mode cut the grey card / black bar out of the dark appearance: "Force HUD black" is forced on (its own switch
   // hud_black stays as the user left it; altscreen.h reads hud_black_forced too) and its row is ticked and greyed while so
   bool forced = on && card && guideMode() != 0;
@@ -2668,8 +2674,8 @@ bool pickSet(int G, int k) {
     fileWrite(p, b);
     char v[128];
     snprintf(v, sizeof v, "%s/hud_video", kCfgDir);
-    if (mapMode() == 2 && flagGet(v))
-      urlFor(2);
+    if (mapMode() >= 2 && flagGet(v))
+      urlFor(mapMode());
     pickTick(kGuide, 3, k);
     group = "Guidance settings", label = kGuide[k].label;
   } else if (G == 8) {
@@ -2729,7 +2735,7 @@ bool mapUse(int k, bool on, bool switching) {
   int size, col, dpi, det;
   mapLevels(size, col, dpi, det);
   if (on) {
-    mapApply(k == 1 ? 2 : size == 2 ? 0 : size, col, dpi, det);
+    mapApply(k == 1 || k == 3 ? 2 : size == 2 ? 0 : size, col, dpi, det);  // the cluster (1, 3) or the HUD's size
     hudVideoSet(true);
     urlFor(k);
   } else {
@@ -2751,8 +2757,8 @@ bool onMapUse(void *, const bmw::Parcel &) {
 }
 bool toggle(int i) {
   bool on = !g_options[i].on;
-  if (i == OPT_HUDVIDEO || i == OPT_CLMAP || i == OPT_CARD) {  // one player: HUD map, cluster map or the card (radio buttons):
-    int k = i == OPT_HUDVIDEO ? 0 : i == OPT_CLMAP ? 1 : 2;        // the pick is kept, and moves the player when the map is used
+  if (i == OPT_HUDVIDEO || i == OPT_CLMAP || i == OPT_CARD || i == OPT_CLCARD) {  // one player: HUD map, cluster map or guidance
+    int k = i == OPT_HUDVIDEO ? 0 : i == OPT_CLMAP ? 1 : i == OPT_CARD ? 2 : 3;  // in the HUD or the cluster (radio buttons):        // the pick is kept, and moves the player when the map is used
     mapModeSet(k);
     bool used = mapUse(k, true, false);
     char b[200];
@@ -2995,6 +3001,9 @@ bool onFps(void *, const bmw::Parcel &) {
 bool onEag(void *, const bmw::Parcel &) {
   return toggle(OPT_EAG);
 }
+bool onClCard(void *, const bmw::Parcel &) {
+  return toggle(OPT_CLCARD);
+}
 bool onGuided(void *, const bmw::Parcel &) {
   return toggle(OPT_GUIDED);
 }
@@ -3099,7 +3108,7 @@ void *g_vtbl[2 + kVtblSlots];
 
 bool appOnInit(bmw::PluginApp *self) {
   typedef bool (*Stub)(void *, const bmw::Parcel &);
-  static const Stub stubs[OPT_N] = { onFullscreen, onKnob, onPad, onTap, onTwo, onZoom, onHud, onFill, onBlink, onHudDbg, onHudVideo, onZoomRev, onClMap, onZoomCmd, onCard, onBlack, onCcf, onFps, onEag, onGuided };
+  static const Stub stubs[OPT_N] = { onFullscreen, onKnob, onPad, onTap, onTwo, onZoom, onHud, onFill, onBlink, onHudDbg, onHudVideo, onZoomRev, onClMap, onZoomCmd, onCard, onBlack, onCcf, onFps, onEag, onGuided, onClCard };
   static const Stub sens[3] = { onSensLow, onSensMid, onSensHigh };
   for (int i = 0; i < OPT_N; i++) {
     bmw::ActionDelegate d;

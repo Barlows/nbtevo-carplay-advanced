@@ -916,7 +916,7 @@ func bAwk(c *cmdIO, args []string) int {
 		return c.fail("awk", "%v", err)
 	}
 	cfg := &interp.Config{Stdin: c.in, Output: c.out, Error: c.err, Vars: vars, Args: files, Environ: envPairs(c.env),
-		NoExec: true}
+		NoExec: true, NewlineOutput: interp.RawNewlineMode} // goawk writes \r\n on Windows by default: $(awk ...) would end in \r
 	if fs != "" {
 		cfg.Vars = append(cfg.Vars, "FS", fs)
 	}

@@ -8,14 +8,14 @@
          HUD type >, iDrive controller >, (separator), Restart CarPlay, Restart to apply
   507   Turn arrows: Turn arrows in cluster and HUD, Arrow style, Fill toward the turn, Blink near the turn, Effect colour,
            Automatic, Grey, Black
-   81   HUD and cluster map (beta): Use map or turn card, Show, Map in HUD, Map in cluster, Guidance in HUD, Guidance settings >, Map
-           settings, Map size >, Map scale >, Map detail >, Map colours >, Keep map near turns, Black map background, (separator),
-           Tester options >
+   81   HUD and cluster map (beta): Use map or turn card, Show, Map in HUD, Map in cluster, Guidance in HUD, Guidance in cluster,
+           Guidance settings >, Map settings, Map size >, Map scale >, Map detail >, Map colours >, Keep map near turns, Black map
+           background, (separator), Tester options >
   567     Guidance settings: With map, Apple Maps mode, Waze mode
   159     Map size: Normal, Full HUD
   187     Map scale: Small: more map, Medium, Large: easier to read
   203     Map detail: Normal (1x), 1.25x, Sharper (1.5x), 1.75x, Sharpest (2x)
-  171     Map colours: 64 colours, 128 colours, All colours (slower)
+  171     Map colours: 64 colours, 128 colours, All colours
   223     Tester options: MOST type >, Wait time >, All calls on MOST High, HUD debug log, Detailed clusterhud log, Old pinch zoom
              for the knob, Size probe, Sample video, FPS counter, Map only while guiding, Picture when free, No clear before
              picture, Frame rate >, Check Control filter
@@ -45,11 +45,13 @@
   276 Map in HUD: A live CarPlay map in the HUD., (image)
   280 Map in cluster: The CarPlay map in the cluster (G30 and Supra)., (image)
   284 Guidance in HUD: Route guidance in the HUD. Works only with Apple Maps and Waze., (image)
+  745 Guidance in cluster: Route guidance in the cluster. Only Apple Maps and Waze.,
+         (image)
   314 Map size: How much of the HUD the map covers. Applies after a restart.
   316 Map scale: How big the iPhone draws roads and names. Larger is easier to read but shows less area. Applies after a restart.
   318 Map detail: The iPhone draws a larger map and the head unit shrinks it: finer lines, but more work for the head unit. Applies
          after a restart.
-  320 Map colours: More colours look smoother, but each picture takes longer to send. Applies after a restart.
+  320 Map colours: All colours by default. Fewer colours make each picture smaller to send. Applies after a restart.
   322 Keep map near turns: On: the map stays up as a turn gets close. Off: the turn arrow covers the map near a turn. Applies after a
          restart.
   324 Black map background: The HUD map and turn card always use night colours. Black gives off no light in a HUD, so only roads and
@@ -82,8 +84,8 @@
          second arrive. Applies after a restart.
   737 Map only while guiding: Shows the map only while the iPhone guides a route (Apple Maps, and apps that send route guidance to
          the car). Waze may send none: then no map. At once.
-  660 Picture when free: Sends the newest map picture as soon as the cluster has taken the last one, instead of at most every 50 ms.
-         Less delay. Applies after a restart.
+  660 Picture when free: Sends the newest map picture as soon as the cluster has taken the last one (on by default). Less delay.
+         Applies after a restart.
   668 No clear before picture: Leaves out the clear before each map picture after the first: one call per picture instead of two.
          Applies after a restart.
   675 Frame rate: How many pictures a second the iPhone sends for the map (25 by default). More can mean less delay but more work for
@@ -123,6 +125,7 @@
       <raAction id="154"/>
       <raAction id="254"/>
       <raAction id="262"/>
+      <raAction id="740"/>
       <hmiAction id="565" target="567"/>
       <hmiAction id="158" target="159"/>
       <hmiAction id="186" target="187"/>
@@ -230,6 +233,8 @@
       <textIdModel id="256" textId="58"><synonyms/></textIdModel>
       <raBoolModel id="263"/>
       <textIdModel id="264" textId="60"><synonyms/></textIdModel>
+      <raBoolModel id="741"/>
+      <textIdModel id="742" textId="181"><synonyms/></textIdModel>
       <textIdModel id="568" textId="142"><synonyms/></textIdModel>
       <textIdModel id="516" textId="106"><synonyms/></textIdModel>
       <textIdModel id="160" textId="35"><synonyms/></textIdModel>
@@ -393,6 +398,7 @@
       <textIdModel id="389" textId="67"><synonyms/></textIdModel>
       <textIdModel id="468" textId="60"><synonyms/></textIdModel>
       <textIdModel id="391" textId="68"><synonyms/></textIdModel>
+      <textIdModel id="747" textId="182"><synonyms/></textIdModel>
       <textIdModel id="482" textId="35"><synonyms/></textIdModel>
       <textIdModel id="419" textId="82"><synonyms/></textIdModel>
       <textIdModel id="483" textId="42"><synonyms/></textIdModel>
@@ -482,6 +488,7 @@
       <raPreviewModel id="283" modelType="StatePreview" previewState="280"/>
       <imageIdModel id="285" imageId="56104"/>
       <raPreviewModel id="287" modelType="StatePreview" previewState="284"/>
+      <raPreviewModel id="744" modelType="StatePreview" previewState="745"/>
       <raPreviewModel id="315" modelType="StatePreview" previewState="314"/>
       <raPreviewModel id="317" modelType="StatePreview" previewState="316"/>
       <raPreviewModel id="319" modelType="StatePreview" previewState="318"/>
@@ -568,6 +575,7 @@
           <radiobutton action="154" id="157" model="155" previewModel="279" text="" textModel="156"/>
           <radiobutton action="254" id="257" model="255" previewModel="283" text="" textModel="256"/>
           <radiobutton action="262" id="265" model="263" previewModel="287" text="" textModel="264"/>
+          <radiobutton action="740" id="743" model="741" previewModel="744" text="" textModel="742"/>
           <button action="565" id="566" model="568" text=""/>
           <label id="515" model="516" text=""><properties><property id="2" value="false"/></properties></label>
           <button action="158" id="169" model="160" previewModel="315" text=""/>
@@ -776,6 +784,12 @@
         <components>
           <label id="390" model="391" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="210"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
           <image id="286" model="285"><properties><property id="9" value="549"/><property id="10" value="190"/><property id="20" value="0"/><property id="21" value="220"/></properties></image>
+        </components>
+      </hmiState>
+      <hmiState id="745" text="Guidance in cluster" textModel="742">
+        <components>
+          <label id="746" model="747" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="210"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+          <image id="748" model="281"><properties><property id="9" value="549"/><property id="10" value="190"/><property id="20" value="0"/><property id="21" value="220"/></properties></image>
         </components>
       </hmiState>
       <hmiState id="314" text="Map size" textModel="482">

@@ -144,5 +144,7 @@
  "177": "30 fps",
  "178": "40 fps",
  "179": "Mappa solo in navigazione",
- "180": "Mappa solo quando l'iPhone guida un percorso (Apple Maps, app che inviano la guida all'auto). Waze può non inviarla: niente mappa. Subito."
+ "180": "Mappa solo quando l'iPhone guida un percorso (Apple Maps, app che inviano la guida all'auto). Waze può non inviarla: niente mappa. Subito.",
+ "181": "Guida nel quadro",
+ "182": "Guida nel quadro strumenti. Solo Apple Maps e Waze."
 }

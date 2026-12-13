@@ -540,14 +540,14 @@ __attribute__((constructor)) void cpPip() {
       hc.blackMax = v[0], hc.blackTol = v[1];
       logLine("hud video: hud_video_black on: dark grey drawn black");
     }
-    {  // "Guidance in HUD" (hud_map_mode 2) and its "Guidance settings" (hud_guidance_mode): 1 Apple Maps mode, 2 Waze mode
+    {  // "Guidance in HUD" / "in cluster" (hud_map_mode 2 / 3) and its "Guidance settings" (hud_guidance_mode): 1 Apple Maps mode, 2 Waze mode
       char m[8] = { 0 }, g[8] = { 0 };
       switchText("hud_map_mode", m, sizeof m);
       switchText("hud_guidance_mode", g, sizeof g);
-      if (m[0] == '2' && g[0] == '1' && !hc.blackMax) {
+      if ((m[0] == '2' || m[0] == '3') && g[0] == '1' && !hc.blackMax) {
         hc.blackMax = 80, hc.blackTol = 14;
         logLine("hud video: guidance, Apple Maps mode: the card's grey drawn transparent");
-      } else if (m[0] == '2' && g[0] == '2') {
+      } else if ((m[0] == '2' || m[0] == '3') && g[0] == '2') {
         hc.bar = true;
         logLine("hud video: guidance, Waze mode: only the top turn bar, the map under it cleared");
       }

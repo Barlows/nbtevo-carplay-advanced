@@ -144,5 +144,7 @@
  "177": "30 fps",
  "178": "40 fps",
  "179": "Map only while guiding",
- "180": "Shows the map only while the iPhone guides a route (Apple Maps, and apps that send route guidance to the car). Waze may send none: then no map. At once."
+ "180": "Shows the map only while the iPhone guides a route (Apple Maps, and apps that send route guidance to the car). Waze may send none: then no map. At once.",
+ "181": "Guidance in cluster",
+ "182": "Route guidance in the cluster. Only Apple Maps and Waze."
 }

@@ -2000,6 +2000,31 @@ class ExeBuildTest(unittest.TestCase):
                        cwd=HERE / 'tools/winexe', env=env, check=True, capture_output=True, timeout=600)
         self.assertEqual(sha(out.read_bytes()), want, 'carplay-advanced.exe is stale: run tools/winexe/build.sh')
 
+    def test_no_variable_names_differ_only_by_case(self):
+        # carplay-advanced.exe's shell (mvdan.cc/sh v3) matches variable names without case on Windows: `read -r kind path`
+        # overwrote KIND and PATH there (issue #76). Text of here-documents (scripts written out for the head unit) is not ours.
+        lines, out, end = (HERE / "carplay-advanced.sh").read_text().split('\n'), [], None
+        for ln in lines:
+            if end is not None:
+                if ln.strip() == end:
+                    end = None
+                continue
+            m = re.search(r"<<-?\s*['\"]?(\w+)['\"]?", ln)
+            if m and not ln.lstrip().startswith('#'):
+                end = m.group(1)
+            out.append(ln.split(' #')[0] if not ln.lstrip().startswith('#') else '')
+        code = '\n'.join(out)
+        names = set(re.findall(r'(?:^|[\s;&|({])([A-Za-z_]\w*)\+?=', code, re.M))
+        names |= set(re.findall(r'\bfor\s+([A-Za-z_]\w*)\s+in\b', code))
+        for m in re.finditer(r'\bread\s+-r\s+([A-Za-z_]\w*(?:[ \t]+[A-Za-z_]\w*)*)', code):
+            names |= set(m.group(1).split())
+        names |= set(re.findall(r'\$\{?([A-Za-z_]\w*)', code)) | {'PATH', 'HOME', 'TEMP', 'TMP', 'USERPROFILE', 'PATHEXT'}
+        folded = {}
+        for n in names:
+            folded.setdefault(n.upper(), set()).add(n)
+        clashes = sorted(sorted(v) for v in folded.values() if len(v) > 1)
+        self.assertEqual(clashes, [])
+
 
 class ExeSshTest(Base, unittest.TestCase):
     """carplay-advanced.exe end to end with its own SSH client, against an SSH server that offers only the head unit's old

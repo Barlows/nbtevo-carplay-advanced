@@ -144,5 +144,7 @@
  "177": "30 fps",
  "178": "40 fps",
  "179": "Karte nur bei Zielführung",
- "180": "Karte nur, solange das iPhone eine Route führt (Apple Maps, Apps mit Zielführung ans Auto). Waze sendet evtl. keine: dann keine Karte. Sofort."
+ "180": "Karte nur, solange das iPhone eine Route führt (Apple Maps, Apps mit Zielführung ans Auto). Waze sendet evtl. keine: dann keine Karte. Sofort.",
+ "181": "Zielführung im Kombi",
+ "182": "Zielführung im Kombi. Nur mit Apple Maps und Waze."
 }

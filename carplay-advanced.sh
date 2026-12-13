@@ -27,7 +27,7 @@ LC_ALL=C
 export LC_ALL
 umask 022
 
-VERSION=2.0.0-beta.8
+VERSION=2.0.0-beta.9
 # how the user runs this installer on the computer (for the hints it prints): carplay-advanced.exe on Windows sets CPA_EXE
 RUN_AS='sh carplay-advanced.sh'
 [ -z "${CPA_EXE:-}" ] || RUN_AS=carplay-advanced.exe
@@ -797,17 +797,17 @@ ASKPASS
         listing=$(omap "/bin/ksh -c '$walk$1'" < /dev/null) || return 1
         mkdir -p "$2" || return 1
         ft_path=
-        while read -r kind path; do
+        while read -r ft_kind ft_entry; do
             if [ -n "$ft_path" ]; then    # the ls -ln line of the file just listed (none if ls failed: fetched without it)
-                case "$kind" in
+                case "$ft_kind" in
                     D|F) fetch_file "$ft_path" "$ft_local" || return 1; ft_path= ;;
-                    *) fetch_file "$ft_path" "$ft_local" "$kind $path" || return 1; ft_path=; continue ;;
+                    *) fetch_file "$ft_path" "$ft_local" "$ft_kind $ft_entry" || return 1; ft_path=; continue ;;
                 esac
             fi
-            [ -n "$path" ] || continue
-            local_path=$2/${path#"$1"/}
-            if [ "$kind" = D ]; then mkdir -p "$local_path" || return 1; continue; fi
-            ft_path=$path; ft_local=$local_path
+            [ -n "$ft_entry" ] || continue
+            local_path=$2/${ft_entry#"$1"/}
+            if [ "$ft_kind" = D ]; then mkdir -p "$local_path" || return 1; continue; fi
+            ft_path=$ft_entry; ft_local=$local_path
         done <<EOF
 $listing
 EOF
@@ -822,15 +822,15 @@ EOF
         mkdir -p "$PRE/system" || return 1
         : > "$PRE/manifest.txt" || return 1
         n_pre=0
-        for path in $START_SCREEN $MMIPOD $CONNECTIVITY $CARPLAY_INI $LAYOUT $LAYOUT_ID5 $LAYOUT_COMMON $LAYOUT_COMMON_ID5; do
-            state=$(omap "/bin/ksh -c 'if [ -L $path ]; then echo link; elif [ -f $path ]; then echo file; else echo absent; fi'" < /dev/null) || return 1
+        for pb_path in $START_SCREEN $MMIPOD $CONNECTIVITY $CARPLAY_INI $LAYOUT $LAYOUT_ID5 $LAYOUT_COMMON $LAYOUT_COMMON_ID5; do
+            state=$(omap "/bin/ksh -c 'if [ -L $pb_path ]; then echo link; elif [ -f $pb_path ]; then echo file; else echo absent; fi'" < /dev/null) || return 1
             case "$state" in
                 file)
-                    mkdir -p "$PRE/system${path%/*}" || return 1
-                    fetch_file "$path" "$PRE/system$path" || return 1
-                    n_pre=$((n_pre + 1)); echo "file    $path -> system$path" >> "$PRE/manifest.txt" ;;
-                link) echo "link    $path (the plugin's link; its original is in the folders below)" >> "$PRE/manifest.txt" ;;
-                *) echo "absent  $path" >> "$PRE/manifest.txt" ;;
+                    mkdir -p "$PRE/system${pb_path%/*}" || return 1
+                    fetch_file "$pb_path" "$PRE/system$pb_path" || return 1
+                    n_pre=$((n_pre + 1)); echo "file    $pb_path -> system$pb_path" >> "$PRE/manifest.txt" ;;
+                link) echo "link    $pb_path (the plugin's link; its original is in the folders below)" >> "$PRE/manifest.txt" ;;
+                *) echo "absent  $pb_path" >> "$PRE/manifest.txt" ;;
             esac
         done
         for d in $PLUGIN $SETTINGS $BACKUPS/originals; do
@@ -988,10 +988,10 @@ $(grep -v '^hmi ' "$WORK/build.tab")"
     }
     urlencode() {    # percent-encodes what is not safe in a URL query; lines are joined with %0A
         first=1
-        printf '%s\n' "$1" | while IFS= read -r line; do
+        printf '%s\n' "$1" | while IFS= read -r ue_line; do
             [ "$first" -eq 1 ] || printf '%%0A'
             first=0
-            printf '%s' "$line" | sed -e 's/%/%25/g' -e 's/ /%20/g' -e 's/"/%22/g' -e 's/#/%23/g' -e 's/&/%26/g' -e "s/'/%27/g" \
+            printf '%s' "$ue_line" | sed -e 's/%/%25/g' -e 's/ /%20/g' -e 's/"/%22/g' -e 's/#/%23/g' -e 's/&/%26/g' -e "s/'/%27/g" \
                 -e 's/+/%2B/g' -e 's/,/%2C/g' -e 's|/|%2F|g' -e 's/:/%3A/g' -e 's/;/%3B/g' -e 's/</%3C/g' -e 's/=/%3D/g' \
                 -e 's/>/%3E/g' -e 's/?/%3F/g' -e 's/@/%40/g' -e 's/\[/%5B/g' -e 's/\\/%5C/g' -e 's/]/%5D/g' -e 's/\^/%5E/g' \
                 -e 's/`/%60/g' -e 's/{/%7B/g' -e 's/|/%7C/g' -e 's/}/%7D/g'
@@ -1368,15 +1368,15 @@ Result: (what the cluster / HUD shows: arrow, distance, street, lanes)"
     done_line=$(grep '^SUCCESS: .* completed\. Previous files: ' "$WORK/out" || :)
     backup_ok=0
     if [ "$rc" -eq 0 ] && [ -n "$done_line" ]; then
-        backup=${done_line#*Previous files: }; backup=${backup%% ;*}
+        hu_backup=${done_line#*Previous files: }; hu_backup=${hu_backup%% ;*}
         originals=${done_line##*system originals: }; originals=$(echo "$originals" | tr -d ' \r')
         step 'Copying the backup to this computer'
-        if fetch_tree "$backup" "$LOCAL_BACKUPS/${backup##*/}" && fetch_tree "$originals" "$LOCAL_BACKUPS/originals"; then
-            cp "$WORK/out" "$LOCAL_BACKUPS/${backup##*/}/installer-output.log" 2>/dev/null || :
-            ok "Backup copied to BACKUP/${backup##*/} (full head unit output in installer-output.log there)."
+        if fetch_tree "$hu_backup" "$LOCAL_BACKUPS/${hu_backup##*/}" && fetch_tree "$originals" "$LOCAL_BACKUPS/originals"; then
+            cp "$WORK/out" "$LOCAL_BACKUPS/${hu_backup##*/}/installer-output.log" 2>/dev/null || :
+            ok "Backup copied to BACKUP/${hu_backup##*/} (full head unit output in installer-output.log there)."
             backup_ok=1
         else
-            note "The copy of the backup to $LOCAL_BACKUPS failed; it stays on the head unit in $backup."
+            note "The copy of the backup to $LOCAL_BACKUPS failed; it stays on the head unit in $hu_backup."
             [ "$RESTART" -eq 0 ] || { note 'Restart skipped because of that; run "restart" when you are ready.'; RESTART=0; }
         fi
     elif [ "$rc" -ne 0 ]; then
@@ -1413,7 +1413,7 @@ Result: (what the cluster / HUD shows: arrow, distance, street, lanes)"
             [ "$KEEP_CONFIG" -eq 1 ] && row 'Settings' "kept in $SETTINGS" || row 'Settings' 'moved to the backup'
         fi
         [ -z "$PRE" ] || row 'Before' "BACKUP/${PRE##*/} (the files as they were, copied before the upload)"
-        [ "$backup_ok" -eq 0 ] || row 'Backup' "BACKUP/${backup##*/} (and on the head unit: $backup)"
+        [ "$backup_ok" -eq 0 ] || row 'Backup' "BACKUP/${hu_backup##*/} (and on the head unit: $hu_backup)"
         [ "$backup_ok" -eq 0 ] || row 'Originals' 'BACKUP/originals (the system files the plugin shadows, kept once)'
         if [ "$ACTION" = install ] && [ "$SOFTWARE" = scanned ]; then
             printf '\n'
@@ -1911,8 +1911,8 @@ chs_uninstall() {
 # The HUD shows what the cluster's guidance shows, so a fitted HUD gets the arrows either way; whether one is fitted is not visible here.
 cluster_probe() {   # cluster_probe <libcpprobe.so>: the probe's line ("kombi=1" / "kombi=0 <reason>"), empty if it gave none
     [ -f "$1" ] || return 0
-    line=$(LD_PRELOAD=$1 "$PROBE_HOST" < /dev/null 2>/dev/null) || line=
-    case "$line" in kombi=*) echo "$line" ;; esac
+    probe_line=$(LD_PRELOAD=$1 "$PROBE_HOST" < /dev/null 2>/dev/null) || probe_line=
+    case "$probe_line" in kombi=*) echo "$probe_line" ;; esac
 }
 cluster_kind() { case "$1" in kombi=1*) echo kombi ;; kombi=0*) echo most ;; esac; }
 cluster_say() {     # cluster_say <probe line>
@@ -2109,8 +2109,8 @@ say "  $START_SCREEN -> <backup>/start_screen.sh"
 add_need "$START_SCREEN"
 if ! exists "$ORIG/start_screen.sh"; then say "  $START_SCREEN without the hook line -> $ORIG/start_screen.sh (kept once)"; add_need "$START_SCREEN"; fi
 for entry in $SHADOWED; do
-    name=${entry%%:*}; path=${entry#*:}
-    if [ -z "$path" ]; then
+    name=${entry%%:*}; e_path=${entry#*:}
+    if [ -z "$e_path" ]; then
         case "$name" in
             Spec_State_Merged.pbw) say "  $name: no MINI iDrive 5 layout on this unit (a BMW uses the common one)" ;;
             *) say "  $name: no common iDrive 5 layout on this unit ('Enable fullscreen' on a BMW will have nothing to replace)" ;;
@@ -2118,15 +2118,15 @@ for entry in $SHADOWED; do
         continue
     fi
     if exists "$ORIG/$name"; then
-        say "  $path: original already kept in $ORIG/$name (compared again)"
-    elif [ -L "$path" ]; then
-        say "  $path: shadowed by an earlier link; the link is removed to reach the original, which goes to $ORIG/$name (relinked after)"
+        say "  $e_path: original already kept in $ORIG/$name (compared again)"
+    elif [ -L "$e_path" ]; then
+        say "  $e_path: shadowed by an earlier link; the link is removed to reach the original, which goes to $ORIG/$name (relinked after)"
         # its size: the plugin's own copy of the original (bin/), else the file the link points to
-        if [ -f "$SETTINGS/bin/$name" ]; then add_need "$SETTINGS/bin/$name"; elif [ -f "$path" ]; then add_need "$path"; fi
-    elif [ -f "$path" ]; then
-        say "  $path -> $ORIG/$name (kept once)"; add_need "$path"
+        if [ -f "$SETTINGS/bin/$name" ]; then add_need "$SETTINGS/bin/$name"; elif [ -f "$e_path" ]; then add_need "$e_path"; fi
+    elif [ -f "$e_path" ]; then
+        say "  $e_path -> $ORIG/$name (kept once)"; add_need "$e_path"
     else
-        say "  $path: absent, nothing to keep"
+        say "  $e_path: absent, nothing to keep"
     fi
 done
 if [ -d "$PLUGIN" ]; then say "  $PLUGIN -> <backup>/plugin (moved)"; fi
@@ -2347,27 +2347,27 @@ if ! exists "$ORIG/start_screen.sh"; then
     echo "$START_SCREEN" > "$ORIG/start_screen.sh.path"
 fi
 for entry in $SHADOWED; do
-    name=${entry%%:*}; path=${entry#*:}
-    [ -n "$path" ] || continue
+    name=${entry%%:*}; e_path=${entry#*:}
+    [ -n "$e_path" ] || continue
     if exists "$ORIG/$name"; then
-        if [ -f "$path" ] && [ ! -L "$path" ] && ! diff "$path" "$ORIG/$name" >/dev/null 2>&1; then
-            say "Note: $path differs from the kept original $ORIG/$name (firmware updated?); this one is kept in the backup too."
+        if [ -f "$e_path" ] && [ ! -L "$e_path" ] && ! diff "$e_path" "$ORIG/$name" >/dev/null 2>&1; then
+            say "Note: $e_path differs from the kept original $ORIG/$name (firmware updated?); this one is kept in the backup too."
             mkdir -p "$BACKUP/system"
-            copy_verified "$path" "$BACKUP/system/$name"
+            copy_verified "$e_path" "$BACKUP/system/$name"
         fi
         continue
     fi
-    if [ -L "$path" ]; then
-        unshadow "$path" || die "Cannot remove the link $path"
-        echo "$path" >> "$BACKUP/unlinked"
-        say "Removed the earlier link $path to reach the original."
-        [ ! -L "$path" ] || die "$path is still a link after removing it: cannot reach the original."
+    if [ -L "$e_path" ]; then
+        unshadow "$e_path" || die "Cannot remove the link $e_path"
+        echo "$e_path" >> "$BACKUP/unlinked"
+        say "Removed the earlier link $e_path to reach the original."
+        [ ! -L "$e_path" ] || die "$e_path is still a link after removing it: cannot reach the original."
     fi
-    [ -f "$path" ] || { say "$path: absent, nothing to keep."; continue; }
-    copy_verified "$path" "$ORIG/$name.part"
+    [ -f "$e_path" ] || { say "$e_path: absent, nothing to keep."; continue; }
+    copy_verified "$e_path" "$ORIG/$name.part"
     mv "$ORIG/$name.part" "$ORIG/$name"
-    echo "$path" > "$ORIG/$name.path"
-    say "Original kept: $path -> $ORIG/$name"
+    echo "$e_path" > "$ORIG/$name.path"
+    say "Original kept: $e_path -> $ORIG/$name"
 done
 if [ "$ACTION" = install ] && [ -d "$SETTINGS" ]; then
     mkdir "$BACKUP/settings-copy"
@@ -2539,12 +2539,12 @@ if [ -n "$NEW_SS" ]; then
 fi
 if [ "$ACTION" = uninstall ]; then
     for entry in $SHADOWED; do
-        path=${entry#*:}
-        [ -n "$path" ] || continue
-        if [ -L "$path" ]; then
-            unshadow "$path"
-            echo "$path" >> "$BACKUP/unlinked"
-            say "Link removed: $path (the original is used from the next start of its process)"
+        e_path=${entry#*:}
+        [ -n "$e_path" ] || continue
+        if [ -L "$e_path" ]; then
+            unshadow "$e_path"
+            echo "$e_path" >> "$BACKUP/unlinked"
+            say "Link removed: $e_path (the original is used from the next start of its process)"
         fi
     done
 fi

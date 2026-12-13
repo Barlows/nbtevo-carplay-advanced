@@ -144,5 +144,7 @@
  "177": "30 fps",
  "178": "40 fps",
  "179": "Kaart alleen bij navigatie",
- "180": "Kaart alleen zolang de iPhone een route begeleidt (Apple Maps, apps die begeleiding naar de auto sturen). Waze stuurt mogelijk niets: geen kaart. Direct."
+ "180": "Kaart alleen zolang de iPhone een route begeleidt (Apple Maps, apps die begeleiding naar de auto sturen). Waze stuurt mogelijk niets: geen kaart. Direct.",
+ "181": "Navigatie in dashboard",
+ "182": "Routebegeleiding in het dashboard. Alleen Apple Maps en Waze."
 }

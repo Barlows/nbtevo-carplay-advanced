@@ -126,7 +126,7 @@ class MenuHudMap(unittest.TestCase):
         full = [(c.tag, c.get('action')) for c in app('CarPlayMenu.xml').find("hmiStates/hmiState[@id='81']/components")]
         acts = [a for _, a in full if a]
         # 2026-12-11: the opt-in, the three places (radios), then map size, scale, detail, colours, keep near turns, black background
-        self.assertEqual(acts[:11], ['524', '154', '254', '262', '565', '158', '186', '202', '170', '218', '266'])
+        self.assertEqual(acts[:11], ['524', '154', '254', '262', '740', '565', '158', '186', '202', '170', '218'])
         self.assertEqual(acts[-1], '222')                                 # tester options last
         self.assertEqual(full[0][0], 'checkbox')                          # "Use map or turn card" first
         self.assertEqual([t for t, _ in full].count('label'), 2)          # "Show" and "Map settings"
@@ -227,7 +227,8 @@ class MenuGuidanceUrl(unittest.TestCase):
         rows = [(c.tag, c.get('action')) for c in app.find("hmiStates/hmiState[@id='567']/components")]
         self.assertEqual(rows, [('radiobutton', '569'), ('radiobutton', '573'), ('radiobutton', '577')])
         page = [(c.tag, c.get('action')) for c in app.find("hmiStates/hmiState[@id='81']/components")]
-        self.assertEqual(page[page.index(('radiobutton', '262')) + 1], ('button', '565'))  # right under Guidance in HUD
+        self.assertEqual(page[page.index(('radiobutton', '262')) + 1], ('radiobutton', '740'))  # Guidance in cluster under Guidance in HUD
+        self.assertEqual(page[page.index(('radiobutton', '740')) + 1], ('button', '565'))  # then Guidance settings
 
     def test_main_page_row(self):
         # 2026-12-11: the three places are radios on "HUD and cluster map (beta) >" under the opt-in, in both menus

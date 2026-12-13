@@ -144,5 +144,7 @@
  "177": "30 fps",
  "178": "40 fps",
  "179": "Carte seulement en guidage",
- "180": "Carte seulement quand l'iPhone guide un itinéraire (Apple Maps, apps qui envoient le guidage à la voiture). Waze peut n'en envoyer aucun : pas de carte. Immédiat."
+ "180": "Carte seulement quand l'iPhone guide un itinéraire (Apple Maps, apps qui envoient le guidage à la voiture). Waze peut n'en envoyer aucun : pas de carte. Immédiat.",
+ "181": "Guidage dans le combiné",
+ "182": "Guidage dans le combiné. Apple Maps et Waze uniquement."
 }

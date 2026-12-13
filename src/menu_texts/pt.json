@@ -144,5 +144,7 @@
  "177": "30 fps",
  "178": "40 fps",
  "179": "Mapa só ao navegar",
- "180": "Mapa só enquanto o iPhone guia uma rota (Apple Maps, apps que enviam a orientação ao carro). O Waze pode não enviar: sem mapa. De imediato."
+ "180": "Mapa só enquanto o iPhone guia uma rota (Apple Maps, apps que enviam a orientação ao carro). O Waze pode não enviar: sem mapa. De imediato.",
+ "181": "Orientação no painel",
+ "182": "Orientação no painel. Só Apple Maps e Waze."
 }
