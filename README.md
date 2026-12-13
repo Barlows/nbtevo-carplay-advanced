@@ -348,7 +348,7 @@ python3 -m unittest discover -s tests         # the tests (macOS / Linux, needs 
 python3 tools/hud_previews.py                 # docs/hud-*.svg, after a change to the pictures
 ```
 
-Building needs only `clang` and `ld.lld`, and no BMW files: the libraries link against empty stand-ins that carry only the names of
+Building needs only one pinned upstream LLVM (version in `toolchain.txt`: `clang`, `ld.lld`, `llvm-objdump`, `llvm-nm`; macOS `brew install llvm lld`, Linux a release from github.com/llvm/llvm-project; `LLVM=<prefix>` picks it, the build stops when the version differs) and no BMW files: the libraries link against empty stand-ins that carry only the names of
 the head unit's libraries. `plugin/` is committed prebuilt, so installing needs no build. `librghook-chs.so` and the clusterhud
 service need a clusterhud checkout (`CLUSTERHUD_SRC`, built there with its `./build.sh`). Without it, `plugin/` keeps the committed
 files.

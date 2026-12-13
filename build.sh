@@ -1,15 +1,14 @@
 #!/bin/zsh
 # Builds the CarPlay Advanced Settings plugin (ARMv7, QNX, freestanding) into plugin/.
 #
-# Needs only clang and ld.lld. No firmware files: the plugin's imports (HMI frameworks, QNX libc) are resolved at run time inside the
+# Needs only the pinned LLVM (toolchain.txt: clang, ld.lld, llvm-objdump / -nm; LLVM=<prefix>). No firmware files: the plugin's imports (HMI frameworks, QNX libc) are resolved at run time inside the
 # HMI / Connectivity / mm-ipod processes, so the link only needs the libraries' names. Empty stand-ins with those sonames are made in
 # out/stubs and give the outputs the same DT_NEEDED entries as linking against the real libraries.
 set -e
 cd "$(dirname "$0")"
 OUT=plugin
-CF=(-target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access -fno-exceptions -fno-rtti -nostdlib -Wno-everything)
-LLD=${LLD:-$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/gcc-ld/ld.lld}
-[ -x "$LLD" ] || LLD=$(command -v ld.lld) || { echo "ld.lld not found (set LLD=)"; exit 1; }
+CF=(-target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access -fno-exceptions -fno-rtti -nostdlib -nostdinc++ -Wno-everything)
+. ./toolchain.sh   # CC, LLD, OBJDUMP, NM ...: the pinned LLVM (toolchain.txt)
 LD=($LLD -shared -z max-page-size=4096 -z common-page-size=4096 -z norelro -z noseparate-code --no-rosegment --hash-style=sysv --no-eh-frame-hdr -z nognustack --allow-shlib-undefined)
 mkdir -p out/stubs $OUT
 
@@ -25,16 +24,16 @@ for var, path in zip(sys.argv[1::2], sys.argv[2::2]):
 ' kTilt006 src/tilt_006.json kTilt1703 src/tilt_1703.json kTilt1607 src/tilt_1607.json kTilt1811 src/tilt_1811.json kTilt1903 src/tilt_1903.json kTilt1807 src/tilt_1807.json kTilt1803i src/tilt_1803i.json > out/tilt.inc
 
 # the plugin (loaded by the HMI)
-clang "${CF[@]}" -I. -c src/cpm.cpp -o out/cpm.o
+$CC "${CF[@]}" -I. -c src/cpm.cpp -o out/cpm.o
 
 # soname stand-ins for QNX libc and the HMI's two frameworks. Two details make the outputs byte-identical to a link against the real
 # libraries: the frameworks define _end/_edata/__bss_start/__exidx_* (lld then adds its own to libCarPlayMenu.so, in this order), and their bmw:: functions are typed
 # as functions (the stand-in defines every bmw:: symbol cpm.cpp imports as an empty function).
 printf '.data\n.globl __exidx_end, __bss_start, _end, _edata, __exidx_start\n__exidx_end: __bss_start: _end: _edata: __exidx_start: .word 0\n.text\n' > out/stubs/fw.s
-for s in $(nm -u out/cpm.o | awk '{print $NF}' | grep '^_ZN3bmw'); do printf '.globl %s\n.type %s,%%function\n%s: bx lr\n' $s $s $s >> out/stubs/fw.s; done
-clang "${CF[@]}" -c out/stubs/fw.s -o out/stubs/fw.o
+for s in $($NM -u out/cpm.o | awk '{print $NF}' | grep '^_ZN3bmw'); do printf '.globl %s\n.type %s,%%function\n%s: bx lr\n' $s $s $s >> out/stubs/fw.s; done
+$CC "${CF[@]}" -c out/stubs/fw.s -o out/stubs/fw.o
 echo > out/stubs/empty.c
-clang "${CF[@]}" -x c -c out/stubs/empty.c -o out/stubs/empty.o
+$CC "${CF[@]}" -x c -c out/stubs/empty.c -o out/stubs/empty.o
 "${LD[@]}" -soname libc.so.3 -o out/stubs/libc.so.3 out/stubs/empty.o
 "${LD[@]}" -soname libAppFramework.A.so -o out/stubs/libAppFramework.A.so out/stubs/fw.o
 "${LD[@]}" -soname libCoreFramework.A.so -o out/stubs/libCoreFramework.A.so out/stubs/empty.o
@@ -46,28 +45,28 @@ LIBS=(-Lout/stubs -l:libc.so.3)
 # then patches nothing and hides the rows it cannot use (cpm.cpp rowsForCar); there is no second build or XML any more
 rm -f $OUT/libCarPlayMenu-hud.so $OUT/CarPlayMenu-hud.xml
 # touchpad / knob / pinch hook preloaded into Connectivity
-clang "${CF[@]}" -x c -c src/pinch.c -o out/pinch.o
+$CC "${CF[@]}" -x c -c src/pinch.c -o out/pinch.o
 "${LD[@]}" -soname libcppinch.so -o $OUT/libcppinch.so out/pinch.o "${LIBS[@]}"
 # "Restart to apply": reboots the head unit (LD_PRELOAD=... /bin/cat, see src/reboot.c)
-clang "${CF[@]}" -x c -c src/reboot.c -o out/reboot.o
+$CC "${CF[@]}" -x c -c src/reboot.c -o out/reboot.o
 "${LD[@]}" -soname libcpreboot.so -o $OUT/libcpreboot.so out/reboot.o "${LIBS[@]}"
 # installer probe: which cluster output the car has (Ethernet KOMBI or MOST); LD_PRELOAD=libcpprobe.so /bin/cat (see src/probe.cpp; also clears a left-over KOMBI arrow for librghook-kombi.so)
-clang "${CF[@]}" -c src/probe.cpp -o out/probe.o
+$CC "${CF[@]}" -c src/probe.cpp -o out/probe.o
 "${LD[@]}" -soname libcpprobe.so -o $OUT/libcpprobe.so out/probe.o "${LIBS[@]}"
 # G30 picture-in-picture player for CarPlay's cluster screen (src/pipplayer.cpp): LD_PRELOAD=libcppip.so /bin/cat, started by the
 # alt-screen probe in Connectivity when the switch pip is on
-clang "${CF[@]}" -c src/pipplayer.cpp -o out/pipplayer.o
+$CC "${CF[@]}" -c src/pipplayer.cpp -o out/pipplayer.o
 # ... and the F54 HUD video's software decoder (third_party/openh264, its README.md): ARMv7VE (the head unit's Cortex-A15 divides in
 # hardware), VFP with the soft-float calling convention, the stand-in libc headers of src/h264/, one thread (src/h264/threads.cpp)
 H264=third_party/openh264/codec
 HCF=(-target armv7-none-eabi -march=armv7ve -mfloat-abi=softfp -mfpu=vfpv3-d16 -ffreestanding -fPIC -O2 -mno-unaligned-access
-     -fno-exceptions -fno-rtti -nostdlib -std=c++11 -w -fvisibility=hidden -isystem src/h264 -I$H264/api/wels -I$H264/common/inc
+     -fno-exceptions -fno-rtti -nostdlib -nostdinc++ -std=c++11 -w -fvisibility=hidden -isystem src/h264 -I$H264/api/wels -I$H264/common/inc
      -I$H264/decoder/core/inc -I$H264/decoder/plus/inc)
 mkdir -p out/h264
 H264O=()
 for f in $H264/common/src/*.cpp $H264/decoder/core/src/*.cpp $H264/decoder/plus/src/*.cpp src/h264/threads.cpp src/h264sw.cpp; do
   o=out/h264/${${f:t}:r}.o
-  [ -f $o ] && [ $o -nt $f ] || clang "${HCF[@]}" -c $f -o $o
+  [ -f $o ] && [ $o -nt $f ] || $CC "${HCF[@]}" -c $f -o $o
   H264O+=($o)
 done
 # with a clusterhud checkout (CLUSTERHUD_SRC, as librghook-chs.so below) the player also has the clusterhud client (hud_video sender 1):
@@ -78,34 +77,33 @@ if [ -f "$CHS/include/clusterhud.h" ] && [ -f "$CHS/src/client/clusterhud_client
   mkdir -p out/chs-pip
   for f in $CHS/src/client/*.c; do
     o=out/chs-pip/$(basename $f .c).o
-    clang -target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access -nostdlib -std=gnu99 \
+    $CC -target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access -nostdlib -std=gnu99 \
           -fvisibility=hidden -Wall -Wextra -I$CHS/include -I$CHS/src/proto -I$CHS/src/port -c $f -o $o
     PIP_CHS_O+=($o)
   done
-  clang "${CF[@]}" -DCPPIP_CHS -I$CHS/include -c src/pipplayer.cpp -o out/pipplayer.o
+  $CC "${CF[@]}" -DCPPIP_CHS -I$CHS/include -c src/pipplayer.cpp -o out/pipplayer.o
   echo "libcppip.so: with the clusterhud client from $CHS (hud_video sender 1)"
 else
   echo "build.sh: libcppip.so without the clusterhud client (no checkout at $CHS): hud_video sender 1 falls back to the test channel"
 fi
 "${LD[@]}" -soname libcppip.so -o $OUT/libcppip.so out/pipplayer.o "${PIP_CHS_O[@]}" "${H264O[@]}" "${LIBS[@]}"
-OBJDUMP=${OBJDUMP:-$(command -v llvm-objdump || command -v /opt/homebrew/opt/llvm/bin/llvm-objdump || command -v objdump)}
 if [ -n "$OBJDUMP" ] && "$OBJDUMP" -T $OUT/libcppip.so | grep UND | grep aeabi; then
   echo "build.sh: libcppip.so leaves the EABI helpers above undefined" >&2; exit 1
 fi
 # "Add route guidance to HUD": preloaded into mm-ipod
-clang -target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access \
+$CC -target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access \
       -Wno-incompatible-library-redeclaration -Wno-builtin-requires-header -c src/rghook.c -o out/rghook.o
 "${LD[@]}" -soname librghook.so -o $OUT/librghook.so out/rghook.o "${LIBS[@]}"
 # ... and its variants, one of which the installer puts in place of librghook.so (same soname: the mm-ipod wrapper preloads
 # "librghook.so"): -kombi sends the guidance to an Ethernet KOMBI (src/rgkombi.cpp); -most draws it on the MOST HUDTerminal from
 # mm-ipod (src/rghud.cpp, the plugin's hud.h), for installs without the menu plugin; -both does the two. The C++ parts each keep hidden
 # copies of the EABI memcpy/memclr helpers: --allow-multiple-definition keeps one.
-clang "${CF[@]}" -c src/rgkombi.cpp -o out/rgkombi.o
-clang "${CF[@]}" -c src/rghud.cpp -o out/rghud.o
+$CC "${CF[@]}" -c src/rgkombi.cpp -o out/rgkombi.o
+$CC "${CF[@]}" -c src/rghud.cpp -o out/rghud.o
 for v in kombi most both; do
   case $v in kombi) D=(-DRGHOOK_KOMBI); O=(out/rgkombi.o) ;; most) D=(-DRGHOOK_MOST); O=(out/rghud.o) ;;
               both) D=(-DRGHOOK_KOMBI -DRGHOOK_MOST); O=(out/rgkombi.o out/rghud.o) ;; esac
-  clang -target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access "${D[@]}" \
+  $CC -target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access "${D[@]}" \
         -Wno-incompatible-library-redeclaration -Wno-builtin-requires-header -c src/rghook.c -o out/rghook-$v.o
   "${LD[@]}" --allow-multiple-definition -soname librghook.so -o $OUT/librghook-$v.so out/rghook-$v.o "${O[@]}" "${LIBS[@]}"
 done
@@ -117,25 +115,24 @@ done
 # clusterhud's src/port/chs_aeabi.c (hidden): no --allow-multiple-definition here.
 CHS=${CLUSTERHUD_SRC:-../clusterhud}
 if [ -f "$CHS/include/clusterhud.h" ] && [ -f "$CHS/src/client/clusterhud_client.c" ] && [ -f "$CHS/src/maneuver/maneuver.c" ] && [ -f "$CHS/src/port/chs_aeabi.c" ]; then
-  CHSF=(-target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access -fno-exceptions -fno-rtti
+  CHSF=(-target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access -fno-exceptions -fno-rtti -nostdinc++
         -nostdlib -std=gnu99 -Wall -Wextra -DRGHOOK_CHS -I$CHS/include -I$CHS/src/proto -I$CHS/src/port -Isrc)
   mkdir -p out/chs
   CHS_O=()
   for f in $CHS/src/client/*.c $CHS/src/maneuver/maneuver.c $CHS/src/port/chs_aeabi.c; do
     o=out/chs/$(basename $f .c).o
-    clang "${CHSF[@]}" -c $f -o $o
+    $CC "${CHSF[@]}" -c $f -o $o
     CHS_O+=($o)
   done
-  clang "${CHSF[@]}" -c src/rgchs.c -o out/chs/rgchs.o
+  $CC "${CHSF[@]}" -c src/rgchs.c -o out/chs/rgchs.o
   # CarPlay's own pictures (src/rgchsdraw.cpp: hudshapes.h laid out as a struct chs_drawing): C++ like rghud.cpp, but without EABI
   # helpers of its own (the one set is chs_aeabi.c's) and with its symbols hidden; of clusterhud only the header is used
-  clang "${CF[@]}" -fvisibility=hidden -DRGHOOK_CHS -I$CHS/include -Isrc -c src/rgchsdraw.cpp -o out/chs/rgchsdraw.o
-  clang -target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access -DRGHOOK_CHS \
+  $CC "${CF[@]}" -fvisibility=hidden -DRGHOOK_CHS -I$CHS/include -Isrc -c src/rgchsdraw.cpp -o out/chs/rgchsdraw.o
+  $CC -target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access -DRGHOOK_CHS \
         -Wno-incompatible-library-redeclaration -Wno-builtin-requires-header -c src/rghook.c -o out/rghook-chs.o
   "${LD[@]}" -soname librghook.so -o $OUT/librghook-chs.so out/rghook-chs.o out/chs/rgchs.o out/chs/rgchsdraw.o "${CHS_O[@]}" "${LIBS[@]}"
   # the hooks of this directory must not leave an EABI helper undefined (QNX's libc.so.3 has none), and exactly one set is defined
-  OBJDUMP=${OBJDUMP:-$(command -v llvm-objdump || command -v /opt/homebrew/opt/llvm/bin/llvm-objdump || command -v objdump)}
-  if [ -n "$OBJDUMP" ] && "$OBJDUMP" -T $OUT/librghook-chs.so > /dev/null 2>&1; then
+    if [ -n "$OBJDUMP" ] && "$OBJDUMP" -T $OUT/librghook-chs.so > /dev/null 2>&1; then
     if "$OBJDUMP" -T $OUT/librghook-chs.so | grep UND | grep aeabi; then echo "build.sh: librghook-chs.so leaves the EABI helpers above undefined" >&2; exit 1; fi
     "$OBJDUMP" -t $OUT/librghook-chs.so | grep -c ' __aeabi_memcpy$' | grep -qx 1 || { echo "build.sh: librghook-chs.so: not exactly one __aeabi_memcpy" >&2; exit 1; }
     echo "librghook-chs.so: no undefined aeabi symbols, one set of __aeabi_mem* helpers"

@@ -88,10 +88,19 @@ was found in the car, and the rules for changing it. README.md is the short user
 ## Build and verify
 
 ```bash
-./build.sh                                   # clang + ld.lld (LLD= to override) -> plugin/*.so, texts zip
+./build.sh                                   # the pinned LLVM (toolchain.txt; LLVM=<prefix>) -> plugin/*.so, texts zip
 python3 -m unittest discover -s tests        # about 3 minutes; installer tests run under sh and ksh
 ```
 
+- **Toolchain** (`toolchain.txt`, `toolchain.sh`, sourced by `build.sh`; `~/Work/clusterhud`'s build.sh has the same pair): one upstream LLVM, now
+  23.1.7: clang, ld.lld, llvm-objdump / -nm / -objcopy / -strip / -readelf from the same prefix. `LLVM=<prefix>` (default: Homebrew's
+  `/opt/homebrew/opt/llvm`, `/usr/lib/llvm-<major>`, then the clang on PATH), `LLD=` only when lld is elsewhere (Homebrew's `lld` is a
+  separate formula). A clang or lld of another version stops the build (`LLVM_ANY=1` skips the check; the outputs then differ). Never
+  Apple's clang or rustup's lld: other machines could not reproduce them (PR #74). Bump = change `toolchain.txt`, rebuild, compare
+  imports / exports / `DT_NEEDED` with the old `plugin/*.so`, commit `plugin/` with it. `-nostdinc++` is needed: Homebrew's clang
+  otherwise finds its libc++ headers for `<stddef.h>` and fails. Clang 23 turns undefined behaviour into missing code (a 3-entry array
+  registered for 6 rows removed everything after it in `appOnInit`): after a bump, check that `cpm.cpp` still imports
+  `_ZN3bmw9PluginApp6onInitEv`.
 - Target: ARMv7, QNX 6.5 (`-target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access`),
   C++ without exceptions or RTTI, `-nostdlib`. No libstdc++: no STL, no `new`, no static constructors (zero-initialised PODs only).
 - Linking: `ld.lld -shared ... --allow-shlib-undefined` against stand-ins made in `out/stubs` that carry only the sonames
@@ -106,7 +115,7 @@ python3 -m unittest discover -s tests        # about 3 minutes; installer tests 
 - A change that should not change behaviour (comments, formatting, renames of local names): build before and after and compare
   stripped files:
   ```bash
-  OC=~/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/rust-objcopy   # or llvm-objcopy
+  OC=/opt/homebrew/opt/llvm/bin/llvm-objcopy   # the pinned LLVM's
   $OC --strip-all before.so a; $OC --strip-all plugin/libCarPlayMenu.so b; cmp a b
   ```
   Functions with external linkage (e.g. `namespace hud`) are in the dynamic symbol table, so renaming them changes the stripped

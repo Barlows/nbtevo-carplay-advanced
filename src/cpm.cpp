@@ -3092,7 +3092,7 @@ bool appOnInit(bmw::PluginApp *self) {
     pickRegister(self, kPrefBox, 4, box);
     pickRegister(self, kGuide, 3, guide);
     pickRegister(self, kCallWait, 5, wait);
-    static const PStub fps[3] = { onPick<8, 0>, onPick<8, 1>, onPick<8, 2> };
+    static const PStub fps[6] = { onPick<8, 0>, onPick<8, 1>, onPick<8, 2>, onPick<8, 3>, onPick<8, 4>, onPick<8, 5> };
     pickRegister(self, kFps, 6, fps);
   }
   bool ok = self->onInit();  // non-virtual call = the base implementation
