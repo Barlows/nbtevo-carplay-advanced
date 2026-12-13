@@ -83,6 +83,18 @@ class MenuHudMap(unittest.TestCase):
             self.assertEqual(r['levels'], '1 2 2 4')
             self.assertEqual((self.prefs / 'bmp_colours').read_text(), '1')  # no cut in clusterhud either
 
+    def test_bit_cuts(self):
+        with tempfile.TemporaryDirectory() as d:
+            for col, bits in ((3, '3 4 3'), (4, '4 4 3')):  # 1024, 2048: no count cut, clusterhud's bits a channel
+                r = self.run_in(d, 0, col, 2, 0)
+                self.assertEqual(r['levels'], '0 %d 2 0' % col)
+                self.assertEqual(r['hud_video.off'], '248 116 0 0 0 438 0 1 40')
+                self.assertEqual((self.prefs / 'bmp_colours').read_text(), '1')
+                self.assertEqual((self.prefs / 'bmp_bits').read_text(), bits)
+            r = self.run_in(d, 0, 2, 2, 0)  # All colours: clusterhud's own default (4096 on the 6WB)
+            self.assertEqual(r['levels'], '0 2 2 0')
+            self.assertFalse((self.prefs / 'bmp_bits').exists())
+
     def test_hand_numbers_kept(self):
         with tempfile.TemporaryDirectory() as d:
             Path(d, 'hud_video').write_text('248 116 32 0 3 2002 1 1 25 0\n')
