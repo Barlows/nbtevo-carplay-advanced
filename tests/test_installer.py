@@ -1094,6 +1094,32 @@ class FromComputerTest(Base):
             self.assertIn(want, out)
             self.assertNotIn('no CarPlay slot found', out)
 
+    @unittest.skipUnless(shutil.which('clang++') or shutil.which('c++'), 'no C++ compiler for tools/layout_counts.sh')
+    def test_check_layout_via_detector_in_different_states(self):
+        """With tools/layout_counts.sh beside the script, check reports the plugin detector's verdict: a slot and its panel
+        in different states are not a pair (the regex counts, used without it, cannot tell)."""
+        slot = bytes.fromhex('08151002100210021a0b12090a072a051d000061441a0a0a0408cd8701120220041a090a0308a02012022001')
+        panel = bytes.fromhex('08151002100210021a0a0a0408b99401120220041a0b12090a072a051d000000001a0a0a0408ef860112022004')
+
+        def fld1(payload):
+            out = bytearray(b'\x0a')
+            n = len(payload)
+            while n >= 0x80:
+                out.append((n & 0x7f) | 0x80)
+                n >>= 7
+            out.append(n)
+            return bytes(out) + payload
+
+        self.p['LAYOUT_COMMON_ID5'].write_bytes(fld1(slot) + fld1(panel))
+        (self.root / 'tools').mkdir(exist_ok=True)
+        shutil.copy(HERE / 'tools' / 'layout_counts.sh', self.root / 'tools' / 'layout_counts.sh')
+        (self.root / 'src').mkdir(exist_ok=True)
+        shutil.copy(HERE / 'src' / 'pbwpatch.h', self.root / 'src' / 'pbwpatch.h')
+        out = self.computer('check')
+        self.assertIn('CarPlay slot by shape but no side panel (the plugin writes nothing)', out)
+        out = self.computer('check', CPM_NO_LAYOUT_COUNTS='1')
+        self.assertIn('CarPlay slot by shape: a literal width, the plugin widens it', out)
+
     def test_check_layout_named_flag_pattern(self):
         """A named layout is keyed only when the flag operand appears once, as in the plugin's named slot pattern; the name
         alone (or twice) is the plain form."""

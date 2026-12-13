@@ -39,7 +39,7 @@ class LayoutCounts(unittest.TestCase):
 
     def test_oversize_file(self):
         with tempfile.NamedTemporaryFile(suffix='.pbw') as f:
-            f.write(b'\0' * ((1 << 20) + 1))
+            f.write(b'\0' * ((1 << 21) + 1))
             f.flush()
             r = self.run_tool(f.name)
         self.assertEqual(r.returncode, 0, r.stderr)

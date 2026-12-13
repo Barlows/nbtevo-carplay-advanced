@@ -1479,7 +1479,7 @@ bool fullscreenLayout() {
       logLine(mini ? "CarPlayMenu: fullscreen: MINI layout not found" : "CarPlayMenu: fullscreen: common layout not found");
       return false;
     }
-    const u32 cap = mini ? 256 * 1024 : 1024 * 1024;  // the common layout: 223 KB (006), 429 KB (1703), 453 KB (1903)
+    const u32 cap = mini ? 512 * 1024 : 2048 * 1024;  // the common layout: 223 KB (006), 429 KB (1703), 453 KB (1903); caps leave headroom for larger ones
     u8 *b = (u8 *)malloc(cap), *o = (u8 *)malloc(cap + 256);
     u32 n = 0;
     long r;
