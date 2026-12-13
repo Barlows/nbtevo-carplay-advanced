@@ -958,7 +958,8 @@ $(grep -v '^hmi ' "$WORK/build.tab")"
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay slots by shape: more than one candidate, nothing is written$lk" >&2
         elif [ "$lf_idx" = none ]; then
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, no CarPlay slot found (CarPlay's place comes from another layout)$lk" >&2
-        elif grep IsCarPlayFullscreen "$lf" >/dev/null 2>&1; then
+        elif [ "$(od -An -v -tx1 "$lf" | tr -dc 0-9a-f | grep -Eo '1a1b0a1512134973436172506c617946756c6c73637265656e12022000' | wc -l | tr -d ' ')" = 1 ]; then
+            # the flag operand exactly as the plugin's named slot pattern (kSlotNamed in pbwpatch.h) has it, once
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, LT_State_CarPlay keyed on IsCarPlayFullscreen$lk" >&2
             echo flag
         else

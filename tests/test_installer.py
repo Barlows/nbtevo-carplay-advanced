@@ -1033,7 +1033,8 @@ class FromComputerTest(Base):
 
     def test_check_unknown_id5_build(self):
         version, elf_bytes, want = self.unknown_scannable()
-        self.p['LAYOUT_COMMON_ID5'].write_bytes(b'\x0aLT_State_CarPlay\x12IsCarPlayFullscreen screenW smallScreenW')
+        self.p['LAYOUT_COMMON_ID5'].write_bytes(b'\x0aLT_State_CarPlay\x12' +
+            bytes.fromhex('1a1b0a1512134973436172506c617946756c6c73637265656e12022000') + b' screenW smallScreenW')
         out = self.computer('check')
         self.assert_read_only()
         self.assertIn('HMI scan     complete', out)
@@ -1092,6 +1093,18 @@ class FromComputerTest(Base):
             out = self.computer('check')
             self.assertIn(want, out)
             self.assertNotIn('no CarPlay slot found', out)
+
+    def test_check_layout_named_flag_pattern(self):
+        """A named layout is keyed only when the flag operand appears once, as in the plugin's named slot pattern; the name
+        alone (or twice) is the plain form."""
+        operand = bytes.fromhex('1a1b0a1512134973436172506c617946756c6c73637265656e12022000')
+        self.p['LAYOUT_COMMON_ID5'].write_bytes(b'\x0aLT_State_CarPlay' + operand + b'tail')
+        out = self.computer('check')
+        self.assertIn('LT_State_CarPlay keyed on IsCarPlayFullscreen', out)
+        self.p['LAYOUT_COMMON_ID5'].write_bytes(b'\x0aLT_State_CarPlay' + operand + operand + b'tail')
+        out = self.computer('check')
+        self.assertIn('LT_State_CarPlay with a fixed width (no IsCarPlayFullscreen)', out)
+        self.assertNotIn('keyed on IsCarPlayFullscreen', out)
 
     def test_check_layout_by_index_keyed(self):
         """1807-490 Build 29 (issue #59) and the 1911 / 2103 / 2111 HMIs: states by index, 006's slot keyed on IsCarPlayFullscreen
