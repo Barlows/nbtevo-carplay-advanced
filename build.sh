@@ -63,6 +63,9 @@ HCF=(-target armv7-none-eabi -march=armv7ve -mfloat-abi=softfp -mfpu=vfpv3-d16 -
      -fno-exceptions -fno-rtti -nostdlib -nostdinc++ -std=c++11 -w -fvisibility=hidden -isystem src/h264 -I$H264/api/wels -I$H264/common/inc
      -I$H264/decoder/core/inc -I$H264/decoder/plus/inc)
 mkdir -p out/h264
+# the objects are kept between builds (OpenH264 is slow to compile): only for the toolchain and flags that made them
+stamp="$($CC --version | head -1) ${HCF[*]}"
+[ "$(cat out/h264/.stamp 2>/dev/null)" = "$stamp" ] || { rm -f out/h264/*.o; echo "$stamp" > out/h264/.stamp; }
 H264O=()
 for f in $H264/common/src/*.cpp $H264/decoder/core/src/*.cpp $H264/decoder/plus/src/*.cpp src/h264/threads.cpp src/h264sw.cpp; do
   o=out/h264/${${f:t}:r}.o

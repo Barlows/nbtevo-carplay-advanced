@@ -100,7 +100,8 @@ python3 -m unittest discover -s tests        # about 3 minutes; installer tests 
   imports / exports / `DT_NEEDED` with the old `plugin/*.so`, commit `plugin/` with it. `-nostdinc++` is needed: Homebrew's clang
   otherwise finds its libc++ headers for `<stddef.h>` and fails. Clang 23 turns undefined behaviour into missing code (a 3-entry array
   registered for 6 rows removed everything after it in `appOnInit`): after a bump, check that `cpm.cpp` still imports
-  `_ZN3bmw9PluginApp6onInitEv`.
+  `_ZN3bmw9PluginApp6onInitEv`. macOS and x86 Linux (Debian, LLVM 23.1.7 from github.com/llvm) give byte-identical `plugin/*.so` once `.comment` and
+  `.ARM.attributes` (producer strings) are stripped. `out/h264/` is rebuilt when the compiler or flags change (`.stamp`).
 - Target: ARMv7, QNX 6.5 (`-target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access`),
   C++ without exceptions or RTTI, `-nostdlib`. No libstdc++: no STL, no `new`, no static constructors (zero-initialised PODs only).
 - Linking: `ld.lld -shared ... --allow-shlib-undefined` against stand-ins made in `out/stubs` that carry only the sonames
