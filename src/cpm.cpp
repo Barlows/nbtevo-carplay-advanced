@@ -2435,6 +2435,19 @@ int nearest(int v, const int *set, int n) {
 // The drawn box of a map size; "Map in cluster" (2) takes the cluster's own box when the player has seen it (carplaymenu/map_area,
 // written by pipplayer.cpp from clusterhud's answer: the MINI digital's 356 x 144 junction view), else the G30 picture-in-picture's
 // 800 x 480. The iPhone is told the same box (times Map detail): the picture is drawn at the cluster's own size and aspect.
+// A MINI with "Map in cluster" and no map_area yet: the MINI digital cluster's box (no other MINI cluster takes a map). Up to
+// 2.0.0-beta.9 the first start told the iPhone the G30's 800 x 480 and the player fitted it whole into 356 x 144 (a 240 x 144 far
+// view); after the player had seen the box, the next starts told 356 x 144 (a close view, wide): which one a start showed also
+// depended on whether Connectivity read alt_screen before or after mapAreaFollow rewrote it.
+// The MINI digital's junction view starts at a fixed (9, 334) of its 368 x 480 display and reaches the bottom edge, over the
+// mileage row (its rule at about y 447). "Map size" picks for it too (cluster_map_full): Full HUD = the whole 356 x 144, Normal =
+// 112 rows, ending above the mileage row (HMIEmu mini-digital; car unmeasured).
+const int kMiniDigW = 356, kMiniDigH = 144, kMiniDigShortH = 112;
+bool clusterFull() {
+  char p[128];
+  snprintf(p, sizeof p, "%s/cluster_map_full", kCfgDir);
+  return flagGet(p);
+}
 void mapBox(int size, int &w, int &h, int &ah) {
   w = kMapW[size], h = kMapH[size], ah = kAltH[size];
   if (size != 2)
@@ -2444,6 +2457,10 @@ void mapBox(int size, int &w, int &h, int &ah) {
   snprintf(p, sizeof p, "%s/map_area", kCfgDir);
   if (numsRead(p, v, 2) == 2 && v[0] >= 64 && v[0] <= 800 && v[1] >= 32 && v[1] <= 480)
     w = v[0] & ~3, h = v[1], ah = v[1];
+  else if (brandMini())
+    w = kMiniDigW, h = ah = kMiniDigH;
+  if (w == kMiniDigW && h == kMiniDigH && !clusterFull())
+    h = ah = kMiniDigShortH;
 }
 void mapLevels(int &size, int &col, int &dpi, int &det) {
   int hv[10], as[10];
@@ -2594,7 +2611,7 @@ void mapTicks() {
   g_app->updateModel(g_options[OPT_CLCARD].model, mode == 3);
   g_app->updateModel(kMdlMapUse, on);
   mapGate(on);
-  pickTick(kMapSize, 2, size);
+  pickTick(kMapSize, 2, size == 2 ? clusterFull() : size);  // the cluster: Full HUD = the MINI digital's whole box
   pickTick(kMapCol, 3, col);
   pickTick(kMapDpi, 3, dpi);
   pickTick(kMapDet, 5, det);
@@ -2657,7 +2674,13 @@ bool pickSet(int G, int k) {
   if (G <= 3) {
     int size, col, dpi, det;
     mapLevels(size, col, dpi, det);
-    if (G == 0)
+    if (G == 0 && size == 2) {  // the cluster keeps its place: the pick is the MINI digital box's height (mapBox)
+      char p[128];
+      snprintf(p, sizeof p, "%s/cluster_map_full", kCfgDir);
+      mkdir(kCfgDir, 0777);
+      flagSet(p, k == 1);
+      group = "Map size (cluster)", label = kMapSize[k].label;
+    } else if (G == 0)
       size = k, group = "Map size", label = kMapSize[k].label;
     if (G == 1)
       col = k, group = "Map colours", label = kMapCol[k].label;

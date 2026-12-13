@@ -129,7 +129,7 @@ TEXTS = {
     67: 'The CarPlay map in the cluster (G30 and Supra).',
     68: "Route guidance in the HUD. Works only with Apple Maps and Waze.",
     182: "Route guidance in the cluster. Only Apple Maps and Waze.",
-    82: 'How much of the HUD the map covers. Applies after a restart.',
+    82: "How much of the HUD, or of the MINI cluster's map box, the map covers. Applies after a restart.",
     83: 'How big the iPhone draws roads and names. Larger is easier to read but shows less area. Applies after a restart.',
     84: 'The iPhone draws a larger map and the head unit shrinks it: finer lines, but more work for the head unit. Applies after a restart.',
     85: 'All colours by default. Fewer colours make each picture smaller to send. Applies after a restart.',

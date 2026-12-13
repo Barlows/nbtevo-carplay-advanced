@@ -47,7 +47,7 @@
   284 Guidance in HUD: Route guidance in the HUD. Works only with Apple Maps and Waze., (image)
   745 Guidance in cluster: Route guidance in the cluster. Only Apple Maps and Waze.,
          (image)
-  314 Map size: How much of the HUD the map covers. Applies after a restart.
+  314 Map size: How much of the HUD, or of the MINI cluster's map box, the map covers. Applies after a restart.
   316 Map scale: How big the iPhone draws roads and names. Larger is easier to read but shows less area. Applies after a restart.
   318 Map detail: The iPhone draws a larger map and the head unit shrinks it: finer lines, but more work for the head unit. Applies
          after a restart.
