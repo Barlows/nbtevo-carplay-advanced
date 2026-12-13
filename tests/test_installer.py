@@ -1120,6 +1120,38 @@ class FromComputerTest(Base):
         out = self.computer('check', CPM_NO_LAYOUT_COUNTS='1')
         self.assertIn('CarPlay slot by shape: a literal width, the plugin widens it', out)
 
+    @unittest.skipUnless(shutil.which('clang++') or shutil.which('c++'), 'no C++ compiler for tools/layout_counts.sh')
+    def test_check_layout_mini_via_detector(self):
+        """With tools/layout_counts.sh beside the script, the MINI row reports the detector's MINI form; without it
+        (CPM_NO_LAYOUT_COUNTS=1) the regex counts report no slot found for the same file."""
+        old = bytes.fromhex('1a0b12090a072a051d000053441a0a0a040886b401')
+        old1703 = bytes.fromhex('08151002100210021a0b12090a072a051d000053441a100a0a120864656661756c744412022004'
+                                '1a1b0a15121365506172616d5f57696467657448656967687412022001')
+        panel = bytes.fromhex('08151002100210021a140a0e120c736d616c6c53637265656e5712022004'
+                              '1a0b12090a072a051d00000000')
+
+        def fld1(payload):
+            out = bytearray(b'\x0a')
+            n = len(payload)
+            while n >= 0x80:
+                out.append((n & 0x7f) | 0x80)
+                n >>= 7
+            out.append(n)
+            return bytes(out) + payload
+
+        (self.root / 'tools').mkdir(exist_ok=True)
+        shutil.copy(HERE / 'tools' / 'layout_counts.sh', self.root / 'tools' / 'layout_counts.sh')
+        (self.root / 'src').mkdir(exist_ok=True)
+        shutil.copy(HERE / 'src' / 'pbwpatch.h', self.root / 'src' / 'pbwpatch.h')
+        self.p['LAYOUT_ID5'].write_bytes(fld1(old))
+        out = self.computer('check')
+        self.assertIn('MINI CarPlay slot by shape: the literal 844 slot, the plugin widens it', out)
+        out = self.computer('check', CPM_NO_LAYOUT_COUNTS='1')
+        self.assertNotIn('MINI CarPlay slot by shape: the literal 844 slot', out)
+        self.p['LAYOUT_ID5'].write_bytes(fld1(old1703 + panel))
+        out = self.computer('check')
+        self.assertIn('MINI CarPlay slot by shape: the named 844 slot, the plugin widens it', out)
+
     def test_check_layout_named_flag_pattern(self):
         """A named layout is keyed only when the flag operand appears once, as in the plugin's named slot pattern; the name
         alone (or twice) is the plain form."""

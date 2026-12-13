@@ -1,6 +1,7 @@
 #!/bin/sh
 # layout_counts.sh <file.pbw> [...] -- run the plugin's own layout detector (src/pbwpatch.h, pbw::commonForm) on layout
-# files and print, per file, its form and the index scan's candidate counts (selects, slots, panels). No second
+# files and print, per file, its form, the index scan's candidate counts (selects, slots, panels) and the MINI form
+# (mini=select/fixed/none). No second
 # implementation: the harness is compiled from the plugin's header, so what it reports is what the HMI will do.
 #
 # Validate a layout set (e.g. an IDEmu cache) before relying on the detector's exclusivity for it:
@@ -44,7 +45,8 @@ int main(int argc, char **argv) {
     if (n == sizeof b) { printf("oversize\n"); continue; }  // at/over the plugin's cap: it would refuse the file too
     pbw::Slot sl;
     pbw::Form form = pbw::commonForm(b, n, sl);
-    printf("%s selects=%u slots=%u panels=%u\n", pbw::formName(form), sl.selects, sl.slots, sl.panels);
+    printf("%s selects=%u slots=%u panels=%u mini=%s\n", pbw::formName(form), sl.selects, sl.slots, sl.panels,
+           pbw::miniFormName(pbw::miniForm(b, n)));
   }
   return 0;
 }

@@ -35,7 +35,7 @@ class LayoutCounts(unittest.TestCase):
             f.flush()
             r = self.run_tool(f.name)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn('none selects=0 slots=0 panels=0', r.stdout)
+        self.assertIn('none selects=0 slots=0 panels=0 mini=none', r.stdout)
 
     def test_oversize_file(self):
         with tempfile.NamedTemporaryFile(suffix='.pbw') as f:
@@ -56,4 +56,19 @@ class LayoutCounts(unittest.TestCase):
             f.flush()
             r = self.run_tool(f.name)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn('lit selects=0 slots=1 panels=1', r.stdout)
+        self.assertIn('lit selects=0 slots=1 panels=1 mini=none', r.stdout)
+
+    def test_mini_patterns(self):
+        # the MINI slot patterns from pbwpatch.h (kOld = 006, kOld1703 + kPanel1703 = 1703), wrapped in one state
+        old = bytes.fromhex('1a0b12090a072a051d000053441a0a0a040886b401')
+        old1703 = bytes.fromhex('08151002100210021a0b12090a072a051d000053441a100a0a120864656661756c744412022004'
+                                '1a1b0a15121365506172616d5f57696467657448656967687412022001')
+        panel = bytes.fromhex('08151002100210021a140a0e120c736d616c6c53637265656e5712022004'
+                              '1a0b12090a072a051d00000000')
+        for payload, want in ((old, 'mini=select'), (old1703 + panel, 'mini=fixed')):
+            with tempfile.NamedTemporaryFile(suffix='.pbw') as f:
+                f.write(b'\x0a' + varint(len(payload)) + payload)
+                f.flush()
+                r = self.run_tool(f.name)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn(want, r.stdout)

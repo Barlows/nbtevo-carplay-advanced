@@ -916,7 +916,7 @@ $(grep -v '^hmi ' "$WORK/build.tab")"
         # the host; needs a C++ compiler). A definite form, or candidate counts, are reported exactly as the plugin would act on
         # them. Anything else (no tool, no compiler, CPM_NO_LAYOUT_COUNTS=1, an inconclusive fragment) falls back to the pattern
         # counts below, which is also what a standalone copy of this script uses.
-        if [ "$1" = BMW ] && [ -z "${CPM_NO_LAYOUT_COUNTS:-}" ]; then
+        if [ -z "${CPM_NO_LAYOUT_COUNTS:-}" ]; then
             case $0 in /*) lf_dir=$(dirname -- "$0") ;; *) lf_dir=$PWD/$(dirname -- "$0") ;; esac
             if [ -f "$lf_dir/tools/layout_counts.sh" ]; then
                 lf_out=$(sh "$lf_dir/tools/layout_counts.sh" "$lf" 2>/dev/null)
@@ -926,14 +926,16 @@ $(grep -v '^hmi ' "$WORK/build.tab")"
                 lf_slo=${lf_tail#*slots=}; lf_slo=${lf_slo%% *}
                 lf_pan2=${lf_tail#*panels=}; lf_pan2=${lf_pan2%% *}
                 case $lf_form in
-                    select) lf_idx=flagidx ;;
-                    namedflag) lf_idx=namedflag ;;
-                    plain1703) lf_idx=plain1703 ;;
-                    lit) lf_idx=lit ;;
-                    ref) lf_idx=ref ;;
-                    oversize) lf_idx=none ;;
+                    select) if [ "$1" = BMW ]; then lf_idx=flagidx; fi ;;
+                    namedflag) if [ "$1" = BMW ]; then lf_idx=namedflag; fi ;;
+                    plain1703) if [ "$1" = BMW ]; then lf_idx=plain1703; fi ;;
+                    lit) if [ "$1" = BMW ]; then lf_idx=lit; fi ;;
+                    ref) if [ "$1" = BMW ]; then lf_idx=ref; fi ;;
+                    oversize) if [ "$1" = BMW ]; then lf_idx=none; fi ;;
                     none)
-                        if [ "$lf_sel" = 0 ] && [ "$lf_slo" = 1 ] && [ "$lf_pan2" = 0 ]; then
+                        if [ "$1" != BMW ]; then
+                            :
+                        elif [ "$lf_sel" = 0 ] && [ "$lf_slo" = 1 ] && [ "$lf_pan2" = 0 ]; then
                             lf_hex=$(od -An -v -tx1 "$lf" | tr -dc 0-9a-f)
                             lf_match=$(printf '%s' "$lf_hex" | grep -Eo '08151002100210021a0b12090a072a051d([0-9a-f]{2}){4}1a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}120220041a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}12022001' | grep -v '1d00000000' || true)
                             lf_wide=no
@@ -944,6 +946,13 @@ $(grep -v '^hmi ' "$WORK/build.tab")"
                             lf_idx=ambiguous
                         fi ;;
                 esac
+                if [ "$1" = MINI ] && [ "$(wc -c < "$lf" | tr -d ' ')" -lt 524288 ]; then
+                    lf_mini=${lf_tail#*mini=}; lf_mini=${lf_mini%% *}
+                    case $lf_mini in
+                        select) lf_idx=miniselect ;;
+                        fixed) lf_idx=minifixed ;;
+                    esac
+                fi
             fi
         fi
         if [ -z "$lf_idx" ] && ! grep LT_State_CarPlay "$lf" >/dev/null 2>&1; then
@@ -983,6 +992,10 @@ $(grep -v '^hmi ' "$WORK/build.tab")"
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay slot by shape: literal width, already full width (1440)$lk" >&2
         elif [ "$lf_idx" = ref ]; then
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay slot by shape: width by reference, the plugin widens it$lk" >&2
+        elif [ "$lf_idx" = miniselect ]; then
+            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, MINI CarPlay slot by shape: the literal 844 slot, the plugin widens it$lk" >&2
+        elif [ "$lf_idx" = minifixed ]; then
+            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, MINI CarPlay slot by shape: the named 844 slot, the plugin widens it$lk" >&2
         elif [ "$lf_idx" = flagidx ]; then
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay slot by shape: 006's IsCarPlayFullscreen slot (the flag widens it)$lk" >&2
             echo flag
