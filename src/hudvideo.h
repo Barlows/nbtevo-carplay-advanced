@@ -462,6 +462,7 @@ struct HudVideo {
   A *api;
   HvIo io;
   HvConfig cfg;
+  u32 cfgW0, cfgH0;  // the box hud_video asked for: shrink() fits inside it, and can go back up to it after a new measure
   void *sw;  // the software decoder (h264sw.h; OpenH264): no renderer context, nothing shared with CarPlay's own video
   // hud_video_hw (test switch): NBT-AAD's hardware path instead. A second context of the factory mm-renderer decodes (IVA-HD) into a
   // hidden window and Screen scales it into a cfg.w x cfg.h read-back on a thread of its own (pipdecoder.h Decoder in plain mode,
@@ -497,7 +498,7 @@ struct HudVideo {
   // 800 x 480 asked for "Map in cluster"), the rest of the picture cut off, instead of a smaller picture with the box's aspect lost
   bool cover = false;
   bool shrink(u32 w, u32 h, bool coverIt = false) {
-    if (hwOn || w < 4 || h < 1 || w > cfg.w || h > cfg.h || (w == cfg.w && h == cfg.h))
+    if (hwOn || w < 4 || h < 1 || w > cfgW0 || h > cfgH0 || ((w & ~3u) == cfg.w && h == cfg.h && coverIt == cover))
       return false;
     cfg.w = w & ~3u, cfg.h = h;
     cover = coverIt;
@@ -507,6 +508,7 @@ struct HudVideo {
   bool init(A *a, const HvConfig &c, const HvIo &f) {
     api = a;
     cfg = c;
+    cfgW0 = c.w, cfgH0 = c.h;
     io = f;
     sw = 0;
     yuv = 0;

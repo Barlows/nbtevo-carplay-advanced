@@ -27,7 +27,7 @@ LC_ALL=C
 export LC_ALL
 umask 022
 
-VERSION=2.0.0-beta.6
+VERSION=2.0.0-beta.7
 # how the user runs this installer on the computer (for the hints it prints): carplay-advanced.exe on Windows sets CPA_EXE
 RUN_AS='sh carplay-advanced.sh'
 [ -z "${CPA_EXE:-}" ] || RUN_AS=carplay-advanced.exe
@@ -87,7 +87,7 @@ PROBE_HOST=/bin/cat                                   # runs libcpprobe.so as LD
 KIND=id5
 MODE=
 MODE_REQ=
-RGHOOKS='librghook.so librghook-kombi.so librghook-most.so librghook-both.so librghook-chs.so'   # one goes in as librghook.so (see "the cluster")
+RGHOOKS='librghook.so librghook-kombi.so librghook-chs.so'   # one goes in as librghook.so (see "the cluster")
 # One file set for both modes (1.6.0): the turn-by-turn install (--hud) stages the same plugin and adds the marker hud_only, with
 # which the plugin patches nothing and hides the rows it cannot use (until 1.6.0 a second menu, libCarPlayMenu-hud.so / CarPlayMenu-hud.xml)
 FILES="CarPlayMenu.manifest CarPlayMenu.xml CarPlayMenu_ALL_Texts.zip CarPlayMenu_ALL_Images.zip libCarPlayMenu.so $RGHOOKS libcppinch.so libcppip.so libcpreboot.so libcpprobe.so boot.sh restart.sh wifi_ssh.sh libclusterhud-svc.so clusterhud.version"
@@ -148,6 +148,9 @@ ID5_1807-490-1809H_Build_29      scan                634094fde1454b131cf1bfabc8c
 ID5_1803-510-1749I_Build_66      HmiMain3D           084d0d3236d69bcfbacb2cb73827e2e88c7559e1eca5c1c03ab952805f2b0748
 ID5_1803-510-1749I_Build_66      libconn_carplay.so  062a20f49fc4f4bab1a7e3b9a5910d12ba8e6b70895a434291c20d83ee0a5f85
 ID5_1803-510-1749I_Build_66      scan                2d92128726493e04bfa883ccf0c32ea732853d6126ef2ac2f2b9a1e581d61a09
+ID5_1703-490-1650HA_Build_79     HmiMain3D           a9bc4109d0dee3b3b3217fefa605e6e1f62f96068fd5288760f26dbf733e32c7
+ID5_1703-490-1650HA_Build_79     libconn_carplay.so  a8a625c4b060ff09d554e5b35cbce0b7df7646dbb4e06ff7aedf9213df9e73f4
+ID5_1703-490-1650HA_Build_79     scan                745426de0ffcd20a01b7e566e3fbd0d1d85872fe3faadcd64b1ffde844476528
 EOF
 }
 # supported_as <sha256 of HmiMain3D> <sha256 of libconn_carplay.so>: prints the matching software, nothing if none
@@ -184,6 +187,7 @@ mmipod_table() {
     cat <<'EOF'
 d3f7c8973feff37d512ba92baf42d40ce8a2626fe38fdf17e7da10db320bb36f  ID5_1703-490-1650ZD_Build_139 ID5_1803-510-1749MA_Build_71 ID5_1903-490-1837J_Build_41
 5dd2351bb0d8102c0b591fe0b91403e2593a8e9786ab4bfd2b7448b0e1417b25  ID5_1607-490-1610T_Build_153
+3038ee8ba1a5f3bd0fd66639a3c2b475ecb5dbdaae10b1418357590c23a3b374  ID5_1703-490-1650HA_Build_79
 EOF
 }
 mmipod_known() {    # mmipod_known <sha256>: the builds that have this mm-ipod, or nothing
@@ -507,15 +511,15 @@ usage() {
   --yes, -y             Do not ask before installing or restarting (asked only on a terminal)
   --restart-hmi         Reboot the head unit after a successful change (OnOffDSICommander appreset, or the plugin's libcpreboot.so)
   --keep-config         Uninstall, but leave the switches in /var/opt/hmi/data/rw/carplaymenu
-  --cluster most|kombi|both|chs
+  --cluster kombi|chs
                         Where CarPlay directions go. Default: chs = through the clusterhud service: CarPlay draws its own
                         pictures (as 1.5.x) and the service delivers them to every display the car has; units that draw
                         guidance themselves get the data (full and --hud installs; tried on a computer and in emulation, never
                         on a car).
-                        The way back to the app's own senders: most = the MOST HUDTerminal (F-series), kombi = the Ethernet
-                        KOMBI (G-series, J29), both = the two (a car with a KOMBI and a MOST HUDTerminal).
+                        kombi = the app's own sender to the Ethernet KOMBI (G-series, J29) over SOME/IP.
+                        most and both are gone since 2.0.0-beta.7: on MOST only the clusterhud service sends.
                         Every install puts the clusterhud service on the head unit (/var/opt/hmi/data/rw/clusterhud), whatever
-                        is chosen here; with most, kombi or both it receives nothing from this app.
+                        is chosen here; with kombi it receives nothing from this app.
   --help                Show this help
 
 check (from a computer, read only: nothing is uploaded, written or restarted on the head unit) reports what decides full-screen
@@ -527,8 +531,8 @@ The computer detects the generation from HmiMain3D: iDrive 6 has the native CarP
 iDrive 6 does fullscreen, knob tilts and the touchpad itself (HMI variant 0x9c71, coded on the car), so the HUD is all the
 plugin adds there; on iDrive 5 the plugin provides everything. The default follows the generation; --full / --hud override it.
 install also updates an existing installation and keeps its switches. An install without --cluster
-chooses chs, also over an earlier install that recorded most, kombi or both (the installer does not know whether that was
-forced): add --cluster to keep it. uninstall takes this app out of the clusterhud service; the service and its settings
+chooses chs, also over an earlier install that recorded most, kombi or both (the installer does not know whether kombi was
+forced): add --cluster kombi to keep that. uninstall takes this app out of the clusterhud service; the service and its settings
 stay while another app uses it.
 Every file that is replaced or changed is backed up first, in /var/opt/carplay-advanced-backups.
 Default: no automatic restart; restart the head unit afterwards.
@@ -589,8 +593,12 @@ parse_args() {
             PUBKEY=$2; shift ;;
         --remove) WIFI_REMOVE=1 ;;
         --cluster)
-            [ "$#" -ge 2 ] || die '--cluster needs most, kombi, both or chs.'
-            case "$2" in most|kombi|both|chs) CLUSTER_FORCE=$2 ;; *) die "--cluster needs most, kombi, both or chs, not '$2'." ;; esac
+            [ "$#" -ge 2 ] || die '--cluster needs kombi or chs.'
+            case "$2" in
+                kombi|chs) CLUSTER_FORCE=$2 ;;
+                most|both) die "--cluster $2 is gone since 2.0.0-beta.7: CarPlay sends to the MOST cluster and HUD only through the clusterhud service (--cluster chs, the default)." ;;
+                *) die "--cluster needs kombi or chs, not '$2'." ;;
+            esac
             shift ;;
         --help|-h) usage; exit 0 ;;
         *) die "Unknown argument: $1" ;;
@@ -1010,12 +1018,25 @@ $(grep -v '^hmi ' "$WORK/build.tab")"
                 *0a0408f6a501*08151002100210021a0b12090a072a051d0000b4441a0a0a0408cd870112022004*) lf_idx=wide ;;
                 *) lf_idx=none ;;
             esac
+            # 1703-490-1650HA Build 79 names its states by index too, but its CarPlay slot is vec3(ref smallScreenW, ref defaultD,
+            # ref eParam_WidgetHeight): pbw::patchCommonRef; the plugin's copy has the literal 1440 there
+            if [ "$lf_idx" = none ]; then
+                if printf '%s' "$lf_hex" | grep -Eq '08151002100210021a0a0a0408[0-9a-f]{6}120220041a0a0a0408[0-9a-f]{6}120220041a090a0308[0-9a-f]{4}12022001'; then
+                    lf_idx=ref
+                elif printf '%s' "$lf_hex" | grep -Eq '08151002100210021a0b12090a072a051d0000b4441a0a0a0408[0-9a-f]{6}120220041a090a0308[0-9a-f]{4}12022001'; then
+                    lf_idx=refwide
+                fi
+            fi
             lf_hex=
         fi
         if [ "$lf_idx" = fixed ]; then
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay state by index (1607 format) with a fixed width (no IsCarPlayFullscreen)$lk" >&2
         elif [ "$lf_idx" = wide ]; then
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay state by index (1607 format), already full width$lk" >&2
+        elif [ "$lf_idx" = ref ]; then
+            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay state by index (1703 Build 79 format), slot width by reference$lk" >&2
+        elif [ "$lf_idx" = refwide ]; then
+            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay state by index (1703 Build 79 format), already full width$lk" >&2
         elif [ "$lf_idx" = none ]; then
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, no LT_State_CarPlay (CarPlay's place comes from another layout)$lk" >&2
         elif grep IsCarPlayFullscreen "$lf" >/dev/null 2>&1; then
@@ -1829,6 +1850,19 @@ chs_install() {
     sv=$(chs_version_of "$PAYLOAD/clusterhud.version")
     chs_split "$sv" || die "$PAYLOAD/clusterhud.version must hold major.minor.patch."
     make_dirs "$CLUSTERHUD_HOME/prefs" && make_dirs "$CLUSTERHUD_HOME/users" || die "Cannot create $CLUSTERHUD_HOME (prefs/, users/) on this node: the clusterhud service is a hard dependency."
+    # 2.0.0-beta.7: "No clear before picture" (clusterhud pref bmp_noclear) on by default in every family: with the clear the map
+    # picture flickered (MINI digital tester, 2026-12-13). Once per car (the marker), so a tester who unticks it keeps that.
+    if [ ! -f "$SETTINGS/noclear_default" ]; then
+        if [ ! -f "$CLUSTERHUD_HOME/prefs/bmp_noclear" ]; then echo 1 > "$CLUSTERHUD_HOME/prefs/bmp_noclear" || :; fi
+        { make_dirs "$SETTINGS" && echo 1 > "$SETTINGS/noclear_default"; } || :
+        say 'clusterhud: "No clear before picture" on (the new default; the tester menu can switch it off).'
+    fi
+    # 2.0.0-beta.7: "Picture when free" (hud_video_eager) on by default too: the newest map picture as soon as clusterhud has taken
+    # the last one. Once per car, as above.
+    if [ ! -f "$SETTINGS/eager_default" ]; then
+        { make_dirs "$SETTINGS" && { [ -f "$SETTINGS/hud_video_eager" ] || echo 1 > "$SETTINGS/hud_video_eager"; } && echo 1 > "$SETTINGS/eager_default"; } || :
+        say 'CarPlay map: "Picture when free" on (the new default; the tester menu can switch it off).'
+    fi
     : > "$CLUSTERHUD_HOME/users/$CHS_APP" || die "Cannot write $CLUSTERHUD_HOME/users/$CHS_APP."
     iv=$(chs_version_of "$CLUSTERHUD_HOME/version")
     had=0
@@ -2148,28 +2182,22 @@ if [ "$ACTION" = install ]; then
         CLUSTER_KIND=chs
         say 'Cluster: chs (the default: CarPlay draws its directions, the clusterhud service delivers them).'
         case "$CLUSTER_PREV" in
-            most|kombi|both)
-                say "  Note: the earlier install recorded '$CLUSTER_PREV'. The installer cannot tell whether that was chosen with --cluster or found"
-                say "  automatically, so this install moves to chs. To keep the app's own sender: run install again with --cluster $CLUSTER_PREV." ;;
+            most|both)
+                say "  Note: the earlier install recorded '$CLUSTER_PREV'. Since 2.0.0-beta.7 CarPlay sends nothing on MOST itself: this install"
+                say "  moves to chs (the clusterhud service)." ;;
+            kombi)
+                say "  Note: the earlier install recorded 'kombi'. The installer cannot tell whether that was chosen with --cluster or found"
+                say "  automatically, so this install moves to chs. To keep it: run install again with --cluster kombi." ;;
         esac
     fi
     case "$MODE:$CLUSTER_KIND" in
-        full:chs|hud:chs) RGHOOK=librghook-chs.so ;;
-        full:most) RGHOOK=librghook.so ;;
-        hud:most)  RGHOOK=librghook-most.so ;;
-        hud:both)  RGHOOK=librghook-both.so ;;
-        *)         RGHOOK=librghook-kombi.so ;;
+        *:chs) RGHOOK=librghook-chs.so ;;
+        *)     RGHOOK=librghook-kombi.so ;;
     esac
     case "$CLUSTER_KIND" in
         kombi) say "  kombi: CarPlay directions to the KOMBI over SOME/IP from mm-ipod ($RGHOOK; not car-verified with CarPlay yet)." ;;
-        both)  say "  both: the KOMBI over SOME/IP and the MOST HUDTerminal ($RGHOOK)." ;;
-        chs)   say "  chs: CarPlay directions to the clusterhud service ($RGHOOK; tried on a computer and in emulation only, never on a car; the way back: --cluster most, kombi or both)." ;;
-        *)     say "  most: CarPlay directions on the MOST HUDTerminal ($RGHOOK)." ;;
+        *)     say "  chs: CarPlay directions and pictures to the clusterhud service, the one sender on MOST ($RGHOOK)." ;;
     esac
-    if [ "$MODE" = hud ] && [ "$CLUSTER_KIND" != kombi ] && [ "$CLUSTER_KIND" != chs ]; then
-        say '  Drawn on MOST from mm-ipod (without the full plugin): seen working on 6WA clusters (BMW F25 X3, F31), not yet on a 6WB.'
-        say '  If nothing shows: /var/iap/rghook.log after a CarPlay route (menu HUD effects > HUD debug log on), or the hud-probe action.'
-    fi
     say "  Shown in the cluster, and in the HUD if one is fitted. Recorded in $SETTINGS/cluster."
 fi
 
@@ -2393,7 +2421,7 @@ if [ "$ACTION" = install ] && [ "$MODE" = hud ]; then
 #!/bin/ksh
 # CarPlayMenu: route guidance: mm-ipod with librghook.so (installed by carplay-advanced.sh, HUD-only)
 R=/var/opt/hmi/data/rw; [ -d $R ] || R=/fs/sda1/opt/hmi/data/ID5
-[ -d /var/iap ] || mkdir -p /var/iap
+[ -d /var/iap/pps ] || mkdir -p /var/iap/pps
 L=$R/Plugins/CarPlayMenu/librghook.so
 B=$R/carplaymenu/bin/mm-ipod
 [ -x $B ] || B=/fs/sda0/opt/conn/bin/carplay/mm-ipod
@@ -2529,7 +2557,7 @@ if [ "$ACTION" = install ]; then
     relink
     say 'Links for the switched-on options made with the new boot.sh.'
     { make_dirs "$SETTINGS" && echo "$CLUSTER_KIND" > "$SETTINGS/cluster"; } \
-        || say "Note: $SETTINGS/cluster not written: the menu plugin draws on MOST (as with most)."
+        || say "Note: $SETTINGS/cluster not written: the menu plugin forwards no factory signs to clusterhud."
     chs_install
 elif [ "$ACTION" = uninstall ]; then
     chs_uninstall

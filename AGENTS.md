@@ -159,7 +159,7 @@ python3 -m unittest discover -s tests        # about 3 minutes; installer tests 
 HmiMain3D (HMI)                         Connectivity                         mm-ipod (per CarPlay session)
   libCarPlayMenu.so (plugin)              libcppinch.so (LD_PRELOAD)           librghook.so (LD_PRELOAD; one of 4 builds)
     menu, option files                      knob X/Y via setKnobEvt              iAP2 identification + route guidance
-    HMI patches (tilts, fullscreen)         2-finger touchpad HID                -> /dev/shmem/carplaymenu-routeguidance
+    HMI patches (tilts, fullscreen)         2-finger touchpad HID                -> /var/iap/pps/routeguidance (session alias to RAM)
     touchpad + controller hooks  --files->  hidden touchscreen (zoom)            [-kombi] -> KOMBI SOME/IP 0xB006
     hud.h: MOST HUDTerminal <- reads routeguidance                               [-most]  -> MOST HUDTerminal (hud.h)
 boot.sh (from /bin/start_screen.sh): path-manager links for the layout, carplay.ini copies, Connectivity and mm-ipod wrappers
@@ -176,7 +176,7 @@ boot.sh (from /bin/start_screen.sh): path-manager links for the layout, carplay.
   there (`[ -f $L ]`), and the original from the disk (`/fs/sda0` + the system path, not through the link) if the copy is not
   executable. The plugin's copy (`copyFile`) is written as `<copy>.tmp`, checked against the original's size and renamed into place,
   and made again whenever its size is not the original's (a copy cut by a power cut, or one from before a software update, used to
-  stay forever: only a missing copy was copied). The mm-ipod wrapper makes `/var/iap` (rghook.log's folder) only when it is missing,
+  stay forever: only a missing copy was copied). The mm-ipod wrapper makes `/var/iap/pps` (the session alias's parent, also creating rghook.log's `/var/iap`) only when it is missing,
   without a `mkdir` process at every session. `tests/test_wrappers.py` runs both wrappers and the installer's with each file missing.
 - Processes talk to each other through small files in `/dev/shmem` (see [Files on the head unit](#files-on-the-head-unit)).
 
@@ -211,12 +211,13 @@ boot.sh (from /bin/start_screen.sh): path-manager links for the layout, carplay.
 | ... > Tester options > (612) Wait time > Wait for answer / 10 / 20 / 50 / 75 ms | 620, 624, 628, 632, 636 / 621, 625, 629, 633, 637 | clusterhud `prefs/call_wait`: none / 10 / 20 / 50 / 75: a single call waits for its answer at most that long, then the next goes, answered or not (default: the answer or 300 ms; the F54 answers a C05 in about 100 ms) | after restart |
 | ... > Tester options > All calls on MOST High | 241 / 242 | clusterhud `prefs/most_mix` = 0 (default: small calls on type 0, bitmaps on MOST High) | after restart |
 | ... > Tester options > clusterhud detailed log | 245 / 246 | clusterhud `prefs/log` = 2 | after restart |
-| ... > Tester options > Size probe (command) | 597 / - | none: `hud.h` sizeProbe sends a 356 x 144 checkerboard picture (its top rows one-pixel checks, the size written in the top left corner) coded to 2, 2.5, 3, 3.5, 4, 6 ... 48, 63 kB, each as ONE C05 call with transmission type 1 (calls past 2 kB from send()'s own 64 kB buffer), shown on junction view 0x13, 5 s apart; a log line each: answered / refused (error) / no answer. The test channel's done file also has the refused count as its 5th number | at once (needs the plugin's MOST client; started if the HUD drawing was off) |
+| ... > Tester options > Size probe (command) | 597 / - | none: since 2.0.0-beta.7 through clusterhud only: `cpm.cpp` testStart spawns `/bin/cat` with `LD_PRELOAD=libcppip.so` and `CPM_TEST=size`; `cptest.h` cpt::Test opens its own clusterhud client "carplay-test", claims the MAP area, chs_urgent HIGH 15 s, and sends a 356 x 144 checkerboard picture coded to 13 sizes from 2 to 63 kB, 2 s apart, each through chs_bitmap; a log line each (taken / refused). The map player lets the area go while `/dev/shmem/carplay-test.run` is live. Up to beta.6 `hud.h` sizeProbe sent the C05 calls on MOST itself | at once |
 | ... > Tester options > FPS counter | 640 / 641 | `hud_video_fps`: the HUD / cluster video player (hudvideo.h `stamp`) writes a picture number 1-100 (white 3x5 digits, twice the size, on a black box) into the top left corner of every picture it sends | when the player starts (after restart) |
-| ... > Tester options > Picture when free | 655 / 656 | `hud_video_eager`: the clusterhud sender (hudvideo.h) drops its 50 ms gate and offers the newest picture every loop turn (at most 20 ms, the feed's receive timeout) until clusterhud takes it; a picture the service was busy for is not converted again | when the player starts (after restart) |
-| ... > Tester options > No clear before picture | 663 / 664 | clusterhud pref `bmp_noclear` = 1 (`kPrefBox`): no RemoveAll before a slot's C05 once it has shown one (draw.c); the first picture and the one after a clear still get it. Untested in a car | when clusterhud starts (after restart) |
+| ... > Map only while guiding | 732 / 733 | `hud_video_guided`: the map player (pipplayer.cpp chsPicture) checks once a second whether the iPhone guides (`route_state` 1, 5 or 6 in `/dev/shmem/carplaymenu-routeguidance`); not guiding = the area is cleared and let go. Waze may send no route state: then no map | at once |
+| ... > Tester options > Picture when free | 655 / 656 | `hud_video_eager`: the clusterhud sender (hudvideo.h) drops its 20 ms gate and offers the newest picture every loop turn until clusterhud takes it; a picture the service was busy for is not converted again. On by default since 2.0.0-beta.7: the installer writes it once per car (marker `eager_default`), a tester's untick stays | when the player starts (after restart) |
+| ... > Tester options > No clear before picture | 663 / 664 | clusterhud pref `bmp_noclear` = 1 (`kPrefBox`): no RemoveAll before a slot's C05 once it has shown one (draw.c); the first picture and the one after a clear still get it. On by default since 2.0.0-beta.7 (installer, once per car, marker `noclear_default`) | when clusterhud starts (after restart) |
 | ... > Tester options > Frame rate > 10 / 15 / 20 / 25 / 30 / 40 fps | 679-688, 720-731 (`kFps`) | the ninth number of `alt_screen` (or `alt_screen.off`): the `maxFPS` the iPhone is told for the map's display; **25 by default** since 2.0.0-beta.5 (10 before; a MINI digital took the sample video at about 40 pictures a second in a car, 2026-12-12). The player's gate between tries is 20 ms (was 50 ms: 20 pictures a second at most) | after restart |
-| ... > Tester options > Sample video (command) | 648 / - | none: `hud.h` sampleVideo plays 20 s of a moving 356 x 144 test picture (scrolling colour bars, a white square going round the edge, the picture number 1-100) on junction view 0x13, one C05 type 1 call a picture, the next after the answer (1 s at most), no clear between; pictures a second every 5 s and a summary (answered / refused / not answered) in the log. Shares the size probe's busy flag | at once (needs the plugin's MOST client; started if the HUD drawing was off) |
+| ... > Tester options > Sample video (command) | 648 / - | none: since 2.0.0-beta.7 as Size probe (`CPM_TEST=video`): 15 s of a moving 356 x 144 test picture through clusterhud, pictures a second to the log | at once |
 | ... > Tester options > Check Control filter | 604 / 605 | `cc_filter_on`: the three Check Control hooks (installCcHook: MOST popup decision, CCM adapter popup request, CommonAPI handlePopupRequest) on 1703-490 Build 139; they log every popup and drop the IDs in `cc_filter`. Off by default (2026-12-11: restarts and map lag on the drive after they went in) | after restart |
 | ... > Tester options > Rotation zoom by pinch (old) | 258 / 259 | `zoom_pinch` | within a second (pinch.c): "Enable rotation as zoom" goes back to the hidden two-finger pinch of up to 1.6.0-beta.2 instead of CarPlay's `changeMapZoomLevel` |
 | ... > Arrow style: Fill toward the turn (in HUD settings up to 2026-12-11) | 84 / 85 | `hud_fill` | after restart (read when the HUD starts) |
@@ -276,6 +277,7 @@ boot.sh (from /bin/start_screen.sh): path-manager links for the layout, carplay.
 | `ID5_1807-490-1809H Build 29` (NBTevo_ID5_1807_Release, BMW F11 retrofit; 1.3.7) | 0x43ef54 | 0x1fd9fe4 | 0x1fd9f44 | +4..+8 / +0x14 / +0x18 |
 | `ID5_1811-490-1827D Build 34` (NBTevo_ID5_1811_Release, BMW F32; PR #16) | 0x442c24 | 0x1fec17c | 0x1fec0dc | +4..+8 / +0x14 / +0x18 |
 | `ID5_1803-510-1749I Build 66` (006_016_002, NBTevo_N18032I, BMW F30; issue #22) | 0x43c084 | 0x1fd081c | 0x1fd077c | +4..+8 / +0x14 / +0x18 |
+| `ID5_1703-490-1650HA Build 79` (NBTevo_K17052I, BMW F22; issue #40) | 0x8e3008 | 0x1f9fc1c | 0x1f9fb7c | +8..+0xc / +0x18 / +0x1c |
 
   1703 was mapped from 006 by matching functions instruction by instruction: `handleTouchInput` and `handleControllerInput` are the
   same code, and its `CTouchData` has a reference count at +4. The proxy offsets are the same (`*(activity + 0xb0) + 0x4e60` for the
@@ -442,6 +444,17 @@ plus its own `[TouchScreen]` and a 4096 x 4096 `[TouchPadInput]` (the plugin's t
   the slot width the constant `screenW` and moves the panel to x 2000 (as on the MINI) -> `carplaymenu/Spec_State_Merged-common.pbw`,
   linked over both spellings of the common path (n - 14 bytes; checked against the package's file). The other brand's links and copy
   are removed whenever fullscreen is applied.
+- **1703 Build 79** (`ID5_1703-490-1650HA`, NBTevo_K17052I, BMW F22, issue #40): the common layout (214,838 bytes, sha256 `f71d18d4...`)
+  names everything by index, as 1607's, and has no `IsCarPlayFullscreen`, but its CarPlay state has 1703 Build 139's shape: the slot is
+  `vec3(ref smallScreenW, ref defaultD, ref eParam_WidgetHeight)` (indices 23606, 21653, 4272) and the panel sits at `vec3(ref
+  smallScreenW, 0.0, ref contentPreviewMB)` (21540). The state is 26192 (A4A's 819 slot is 26188, +4 as on 1607; 54 at 26221, +33).
+  `check` printed it as "no LT_State_CarPlay"; now "CarPlay state by index (1703 Build 79 format)". `pbw::patchCommonRef` (`pbwBmw 5`)
+  finds the state by shape, not by header: exactly one slot `vec3(ref W [constant], ref [constant], ref [own])` in the file and, in its
+  state, exactly one position `vec3(ref W, literal 0, ref)`; W becomes the literal 1440.0 in the slot and 2000.0 in the panel (+2 bytes,
+  `1736eb5a...` in the car). A named layout cannot match (string references); a scanned build (`pbwBmw 2`) gets it when
+  `patchCommon1703` does not match. Tested in the car: full-width CarPlay with the split screen off; iDrive's split screen, when open,
+  is drawn over CarPlay (its picture size is fixed per connection), and its thin tab stays at the right edge. The carplay.ini template has
+  `[Screen]` 900 / 800 / 750 / 711; the working copy (Connectivity's) only 800, widened to 1280.
 - **1607**: no `LT_State_CarPlay` either — this build names things by index. The CarPlay state is the one whose header is 21238; its
   slot is vec3(900.0, defaultD, eParam_WidgetHeight) and the panel sits at x `smallScreenW` (19001). `pbw::patchCommon1607` writes
   1440.0 over the slot and replaces the panel's reference with the literal 2000 (+1 byte). `rewrite()` replaces only length-delimited
@@ -765,16 +778,27 @@ first in `LD_PRELOAD`; other `write()` calls go to the next library in the chain
   length as the distance, formatted in the iPhone's units (`fmt_dist`: m / km, ft / mi, yd / mi; integer only), or the iPhone's own
   distance when it has no step length. Test switch `keep_start_marker` (read once): as before. With `debug_log`:
   `RG start marker <i> at <m> m: showing maneuver <j> ...`. Driving towards a route's start (more than 30 m) is unchanged.
-- **Output**: `/dev/shmem/carplaymenu-routeguidance` (`RG_PPS`; in RAM since 1.4.4: until then `/var/iap/pps/routeguidance` on the
-  flash disk, created, written and renamed by the iAP2 reader thread, which a slow flash write held, and the iPhone's link with it; the
-  old file is removed at start), PPS-style `key::value` lines. Written in place as one fixed record of `RG_PPS_SIZE` (2048) bytes, the
-  text and then NULs, in a single `write()` without `O_TRUNC`: QNX's `/dev/shmem` has no `rename()` and `O_TRUNC` leaves a moment of
-  an empty file (NBT-AAD's finding, main.cpp `writeUiState`); `hud.h` reads up to the first NUL. Until 1.4.4 `.tmp` and renamed
-  (since 1.3.1 only when they
-  changed: the route's start sends dozens of messages that change nothing in it, and the reader thread wrote the file for each): route_state,
-  dist_to_maneuver(_string, _units), current_road, maneuver_index/type/exit_angle/driving_side/road/step_length/junction_*, and lanes
+- **Output**: `/var/iap/pps/routeguidance` -> `routeguidance.carplaymenu.<pid>` in that directory ->
+  `/dev/shmem/carplaymenu-routeguidance.<pid>.<sequence>`. Each RAM snapshot is written and closed completely, then selected by
+  atomically renaming a temporary **symlink in the disk-backed PPS directory** over the session link. QNX 6.5 `/dev/shmem`
+  rejects regular-file `rename()` with `EXDEV` (18); shell `mv` can hide this by copying and unlinking instead. Do not move that
+  rename back into RAM. Readers with an open descriptor retain the previous whole snapshot after its name is unlinked.
+  The PPS-style `key::value` contents are unchanged: route_state,
+  dist_to_maneuver(_string, _units), current_road, maneuver_index/type/exit_angle/driving_side/road/junction_*, and lanes
   (`status/highlight/angle,angle;...`, while the iPhone shows them). Every message also goes to `/var/iap/rghook.log` with `debug_log` (without it: `RG route_state <n>` when it changes). The file is
-  removed when mm-ipod starts, so a new session never shows an old route.
+  replaced atomically at mm-ipod initialization by an alias to its initially absent private session link. Ownership is selected before
+  the first guidance message, so an older process publishing late cannot replace a newer session's public link. A watcher in every
+  variant retires its own RAM snapshots and session link after mm-ipod ends, including SIGKILL;
+  the HMI's HUD loop then sees no route and clears its arrow. A late watcher never unlinks a shared path or a newer session's file.
+  RAM targets cannot survive a reboot; `boot.sh` also removes legacy disk-backed route files before HMI and mm-ipod start.
+  The test override `RGHOOK_PPS` puts snapshots at `<override>.<pid>.<sequence>` instead.
+  Publication failures log the operation, path, errno, result and expected byte count; short writes and close failures preserve the
+  previous complete route. Repeated operation/errno pairs are suppressed until the error changes or publication recovers. The first
+  success and recovery are logged without route contents. An initial ownership-claim failure disables publication for that session
+  and preserves the existing public entry; reconnect CarPlay to retry. It is never retried on a later message, which could let an older
+  session steal a newer owner. Fresh HUD reads retry twice (1 ms each); if lookup still fails while the private session alias exists,
+  the worker holds its shown arrow for at most one second of consecutive lookup failures. A successful open resets the budget;
+  removal of that alias by the watcher ends the hold immediately and allows normal clearing.
 - **For the senders in mm-ipod** (`rgview.h`):
   - The decoded state is updated under a sleep-based lock (`st_lock`): mm-ipod's threads have different fixed priorities, and a spin
     on `sched_yield` once starved the holder.
@@ -1078,8 +1102,7 @@ double buffers. The HUD shows what the cluster's guidance shows. `hud.h` does th
   - `tools/hu_discover.py` (runs on the computer, read-only on the head unit): lists mm-ipod's PPS objects and artwork-like files
     (for the cover), the CarPlay libraries, carplay.ini and the processes (for a second screen), copies the libraries into
     `BACKUP/discovery-<time>/` (car data: never commit) and lists their second-screen strings.
-  `tools/hud_sim.sh` writes a pretend route into `/dev/shmem/carplaymenu-routeguidance` with a counting-down distance (in place:
-  `/dev/shmem` has no rename).
+  `tools/hud_sim.sh` atomically replaces `/var/iap/pps/routeguidance` with a pretend counting-down route.
 
 - **Another client's warning over the CarPlay picture** (1.4.5, ghackt issue #5: 2018 G30 530i, NBT Evo ID6; a speed camera alert
   hid the CarPlay picture until the next maneuver, and with Fill and Blink on the alerts did not show): a drawing call of another
@@ -1212,6 +1235,10 @@ display layer does; it is now fitted to the HUD's width, `fitRoad` below).
   Until 1.5.3 the default came from the installer's probe (`libcpprobe.so`: a TCP connect to 160.48.199.96:30502, closed at once, nothing
   sent): KOMBI found = `kombi`, else `most`; `status` still runs it. The probe cannot see a MOST HUDTerminal, so `both` is only
   available with `--cluster both`. There is one MOST sender whatever is chosen (the plugin, `librghook-most/-both`, or the service).
+- **2.0.0-beta.7: no MOST calls of our own.** Everything CarPlay Advanced shows on a MOST cluster or HUD, tester tools included, goes
+  through clusterhud. `cpm.o` and `probe.o` are built with `-DHUD_NO_MOST`: `hud.h` `send()` returns false and `kombiOnly()` true, its
+  client only listens (`hudseen.h` forwards factory signs to the service). `librghook-most.so` / `-both.so` are no longer built;
+  `--cluster most|both` stops with a message, and an install over one of them moves to `chs`. `--cluster kombi` (SOME/IP) stays.
 - **`chs` is the default** (no `--cluster`, full and `--hud`): `librghook-chs.so` is installed as `librghook.so`, and nothing probes any
   more (`libcpprobe.so` stays for `status`). `--cluster most|kombi|both` give the 1.5.3 senders (the table above); they are also the way
   back. The installer does not remember whether an earlier `cluster` value was forced or found by the probe (the file holds the kind
@@ -1254,13 +1281,20 @@ display layer does; it is now fitted to the HUD's width, `fitRoad` below).
     `off_<app>`, `off_cluster`, `off_hud`, `order_<display>_<area>`, `urgent_off_<app>` (its ARCHITECTURE.md, "Switches").
   - On units that draw guidance themselves (SOME/IP: G30, Supra, RR) only the data goes: none of the look options apply there.
 - **Left-over arrows**: mm-ipod lives for one CarPlay session, and a session ending with an arrow up would leave it on the cluster.
+- **Disconnect cleanup**: mm-ipod lives for one CarPlay session. Every `librghook` variant starts the watcher on guidance messages,
+  including plain `librghook.so` (the full menu install, whose HMI thread keeps running after mm-ipod ends). Active publication and
+  sender kickoff wait for a successful spawn; concurrent startup is not readiness. A failed spawn is retried on the next guidance message. The shared route path is a symlink: the watcher removes only its session's RAM snapshots and disk links,
+  so it cannot delete a newer session's route. A connected, quiet route has no time-based expiry.
+  The following additional cleanup applies to the variants that draw from mm-ipod itself:
   - While an arrow is shown, `RG_KOMBI_MARKER` (`/dev/shmem/carplaymenu-kombi.shown`) or `RG_MOST_MARKER`
     (`/dev/shmem/carplaymenu-most.shown`) holds mm-ipod's pid.
   - Once per mm-ipod, `rg_watch_once()` (rghook.c) spawns a watcher with `spawnle(P_NOWAITO)`, so it outlives mm-ipod (its environment
-    is minimal, without `LD_PRELOAD`): `while kill -0 <pid>; do sleep 3; done`, then `CPM_CLEAR=<pid> LD_PRELOAD=libcpprobe.so
-    /bin/cat`.
+    is minimal, without `LD_PRELOAD`): `while kill -0 <pid>; do sleep 10; done`, removes the session's snapshots and links, then runs
+    `CPM_CLEAR=<pid> LD_PRELOAD=libcpprobe.so /bin/cat`. PID and file paths are quoted positional arguments, not shell source.
   - The probe clears each marker that **still names that pid**; a newer session's arrow is left alone. For the KOMBI it sends the
     cancel; for MOST it uses its own `hud.h` client (`dsiOpen`, wait up to 8 s for registration and the 82/00 host, `drawClear`).
+  The unchanged probe checks marker ownership before waiting for DSI; rapid-reconnect ownership changes during that wait remain
+  unverified. Session-file isolation is not a guarantee that every direct-sender arrow race is solved.
   - A new KOMBI worker also clears any marker it finds before it draws.
 
 ## The clusterhud client (`src/rgchs.c`, `librghook-chs.so`) and the service
@@ -1479,6 +1513,7 @@ data goes. `struct chs_guidance` goes on every update anyway (the service ranks 
 | NBTevo_ID5_1607_Release | `ID5_1607-490-1610T Build 153` (BMW F20, issue #8) | tilts, touchpad, zoom, HUD; full screen on its BMW common layout (900 -> 1440, panel off screen; tested in the car); mapped by hand (`scan none`); hashes and its own `libconn_carplay.so` (`bbdbae7d...`) and mm-ipod (`5dd2351b...`) from the contributor (ghackt); not tried in a car |
 | NBTevo_ID5_1811_Release | `ID5_1811-490-1827D Build 34` (BMW F32, PR #16) | all options; mapped by hand from the car's file (`scan none`); HUD and tilts tried in the car |
 | NBTevo_ID5_1803_Release | `ID5_1803-510-1749I Build 66` (006_016_002, BMW F30, issue #22) | all options; the car's own scan, with which the full install ran there |
+| NBTevo_ID5_1703_Release | `ID5_1703-490-1650HA Build 79` (NBTevo_K17052I, BMW F22, issue #40) | all options; the car's own scan (`745426de...`), with which the full install ran there; full screen by `pbw::patchCommonRef` (pbwBmw 5) |
 | NBTevo_ID5_1903_Release | `ID5_1903-490-1837J Build 41` (head unit `NBTevo_Q18491I`; BMW F25 X3 issue #9, BMW F36 issue #10) | 1.2.11: all options; hooks and tilts from the scan, the flag code (`kFsCode1903`) and the layout check (`hasFullscreenNamed`) by hand from the car's files; `libconn_carplay.so` and mm-ipod as 006 / 1703; not tried in a car in full mode |
 | NBTevo_ID5_1807_Release | `ID5_1807-490-1809H Build 29` (BMW F11 NBT Evo retrofit, 6WB with HUD; ghackt/Carplay-advanced-installer issue #2) | 1.3.7: all options; 006_017_006's code moved by 0x2f28, everything (hooks, tilts with "pressed" in r7, the seven flag words) found by the scan and checked by hand against the car's HmiMain3D (`5e74cde5...`; `CPA_HMI_1807` tests); its `libconn_carplay.so` hash was not reported, so its `supported_table` entry has no such row (matched by HmiMain3D alone); layouts and carplay.ini not seen (`pbw 1, pbwBmw 1, ini 1` as 006); not tried in a car in full mode 1.3.10: ghackt's phone app keeps its own hash list and chose HUD-only (st1ng issue #25); the HUD-only install now logs that the build is supported and the full command. 1.3.8's HUD fixes confirmed there (cluster and windscreen HUD show the directions) |
 
@@ -1573,7 +1608,9 @@ built and checked against the package's layouts only, **untested in a car** (nor
 | `/dev/shmem/carplaymenu-kombi.shown`, `-most.shown` | markers: the pid of the mm-ipod with an arrow shown |
 | `/dev/shmem/carplaymenu-restart` | restart flag (no launcher) |
 | `/dev/shmem/carplaymenu-cprestart` | Restart CarPlay's request to librghook in mm-ipod ("CPR1 <ms>", cprestart.h / rghook.c) |
-| `/dev/shmem/carplaymenu-routeguidance` | the iPhone's guidance (librghook; `/var/iap/pps/routeguidance` until 1.4.4) |
+| `/var/iap/pps/routeguidance` | link to the current session's guidance; may remain dangling after disconnect |
+| `/var/iap/pps/routeguidance.carplaymenu.<pid>` | session link, atomically switched between complete RAM snapshots; retired by its watcher |
+| `/dev/shmem/carplaymenu-routeguidance.<pid>.<sequence>` | immutable RAM snapshot; previous snapshot unlinked after replacement; lost at reboot |
 | `/dev/shmem/carplaymenu.log`, `/dev/shmem/cppinch.log`, `/var/iap/rghook.log` | logs: plugin + `boot.sh`; the Connectivity hook; the mm-ipod hook, KOMBI / MOST senders and watcher |
 | `/var/opt/carplay-advanced-backups/` | installer backups (`originals/` kept once) |
 
@@ -1588,6 +1625,8 @@ as an argument (macOS's sh brace-expands it inside `-c`).
 
 | Test | Covers |
 |---|---|
+| `test_hud_route_reader.py` | actual HUD reader: bounded open retries, live-session hold, hold-to-disconnect clearing, legacy/dangling links, concurrent fresh reads during snapshot replacement |
+| `test_rghook_session.py` | actual decoder and watcher (QNX spawnle mapped to host posix_spawn): RAM-file rename rejected with EXDEV, open/write/close/rename/symlink fault diagnostics and recovery, whole snapshots for open readers, SIGKILL/normal-exit cleanup, idle connected route, late old writer/watcher vs. new session, initialization before first guidance, failed claim isolation, publication-boundary SIGKILL, failed/concurrent watcher spawn, RAM loss, spawn retry, short-write preservation; paths with shell metacharacters |
 | `test_hud_texts_seen.py` | 1.5.0, issue #28: the texts' handles learnt from the BMW navigation's text answers (the F06's 0x0c / 0x10 / 0x0d), kept in `hud_texts_seen`; not without our texts refused, on a 6WB, over `hud_text_handles` or a set-up map, without a burst, with the distance not the middle one, or with more than three text handles |
 | `test_installer.py` | the installer under `sh` and `ksh` in a fake file tree: computer and head-unit halves, checks, backups (since 1.3.3: no empty file in them, after a turn-by-turn update, a full update or an uninstall; a turn-by-turn update keeps the HUD settings), rollback, hooks, the HUD-only wrapper, the cluster choice and variants; `check` (read only: nothing uploaded or written there, iDrive 5 scanned / iDrive 6 / known build, layouts, report, issue link); the HMI scan on made-up HmiMain3D files built from its own patterns (`synth_hmi`; "pressed" in r8 and in r7, issue #9), the scanned install; with `CPA_HMI_1903` the scan of 1903-490 Build 41 against the owner's values and its `supported_table` scan row; with `CPA_HMI_006` / `CPA_HMI_1703` (the plain HmiMain3D of both builds) the scan of the real builds against `--expect` and the `scan` rows; `check` on a 1607-format layout (fixed and widened) |
 | `test_hud_kilist.py` | `hud_kilist.py`: the C01 / C02 / C03 bytes as HMIEmu's sender built them, the now-playing screen, a list, hiding, the batch |
@@ -1612,6 +1651,18 @@ as an argument (macOS's sh brace-expands it inside `-c`).
 
 Not covered on the computer: anything that needs the HMI, Connectivity or MOST (`hud.h`'s DSI client itself, the hooks inside the real
 mm-ipod and its transport (`test_rghook_link.py` drives them through a socket pair), the `spawn` of `sloginfo`, `setprio`).
+
+Prior native QNX 6.5 validation of the earlier `5a2a44f` payloads verified RAM
+publication, an open reader retaining its old complete snapshot, watcher cleanup after process exit, and `dlopen(RTLD_NOW)` of all
+four rebuilt variants in an isolated emulator with networking disabled. The filesystem probe reproduced `EXDEV` (18) for RAM-file
+`rename()`; only the session symlink in the disk-backed PPS directory is renamed.
+
+On 22 November 2026 the earlier `5a2a44f` `boot.sh` and four rghook payloads were read-back verified on a BMW F30/6WA with windscreen HUD,
+ID5 Build 66. The exercised configuration was the full-menu/MOST path using plain `librghook.so` and the existing HMI renderer.
+Disconnecting only CarPlay retired its publication after about one 10-second watcher poll; the already-connected Android Auto
+session regained the HUD with the same PID and USB session, 27/27 draw replies and no AAD HUD errors/timeouts. This does not verify
+all sender variants, rapid reconnect, reboot or automatic main-screen/input handover. The subsequent initialization/watcher/reader
+review fixes have host regression and ABI checks; they have not been installed or tested on the vehicle. Those remain separate checks.
 
 ## Status: verified and open
 

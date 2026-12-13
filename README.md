@@ -94,11 +94,11 @@ service only when no other app uses it, and `status` shows its version and its a
 With clusterhud, *Car and HUD type* and the HUD tuning files (`hud_box`, `hud_inst`, `hud_hide` and the others) are not used:
 finding the unit is clusterhud's job. Developer notes: [AGENTS.md](AGENTS.md), "The clusterhud client".
 
-**The clusterhud path has run on a computer and in emulation only, never in a car.** The plugin's own senders of 1.5.x are the
-way back: `install --cluster most`, `--cluster kombi` or `--cluster both`. An install without `--cluster` over one of those moves
-to clusterhud, so add `--cluster` again to keep it.
+Since 2.0.0-beta.7 CarPlay Advanced sends nothing on MOST itself: every picture and test goes through clusterhud, the one MOST
+sender. `--cluster most` and `--cluster both` are gone; an install over one of them moves to clusterhud. `--cluster kombi` (the
+Ethernet KOMBI of G-series cars, SOME/IP) stays.
 
-### The plugin's own senders (`--cluster most|kombi|both`)
+### What the 1.5.x senders did (`--cluster kombi` stays)
 
 | | F-series (MOST cluster: MINI F54/F55/F56, BMW 6WA and 6WB clusters, analog clusters with a HUD) | G-series and J29 (Ethernet KOMBI) |
 |---|---|---|
@@ -187,6 +187,15 @@ plugin only widens the layout and `carplay.ini`, without patching any code. This
 Where the HMI's own layout already fills the screen when coded (iDrive 6), the row stays hidden because there is nothing to
 add. Full screen without a known build has been tried in emulation only.
 
+Route data belongs to one CarPlay connection. When its `mm-ipod` ends, a watcher retires only that session's RAM snapshots and
+links, including in the full-menu install. Ownership is selected at initialization, before guidance arrives, and active publication
+waits for its exit watcher. A late update or watcher cannot remove a newer session's route data. The watcher polls every
+10 seconds; the HUD reader and another navigation client's quiet period can add delay. Connected but quiet guidance does not expire.
+An initial ownership-claim failure preserves the existing public entry and disables this session's publication until CarPlay reconnects.
+The HUD reader retries snapshot lookup and holds its arrow for at most one second while the private session link exists.
+RAM snapshots are lost at reboot; boot cleanup retires legacy disk routes only before HMI and mm-ipod start. Publication failures
+and recovery are logged without route contents.
+
 ## Supported software
 
 Tested in cars:
@@ -194,6 +203,7 @@ Tested in cars:
 | Model | HMI build | Verified |
 |---|---|---|
 | MINI F54, 8.8" | `ID5_1703-490-1650ZD Build 139` | Full-screen CarPlay, iDrive controller, turn arrows on MOST with effects and lanes, map in the HUD |
+| BMW F22, 8.8" (6WA, no HUD) | `ID5_1703-490-1650HA Build 79` | Full install with scanned HMI addresses: full-screen CarPlay (the index-named common layout and CarPlay's full-screen state, so no split screen), knob tilts, touchpad; MOST turn-by-turn on the 6WA without a HUD (issue #40) |
 | BMW F30 | `ID5_1803-510-1749I Build 66` | Full-screen CarPlay, knob tilts, rotation, touchpad; turn arrows on MOST with day/night effects, fitted automatically |
 | BMW F20 | `ID5_1607-490-1610T Build 153` | Full-screen CarPlay on the BMW layout |
 | BMW F32 | `ID5_1811-490-1827D Build 34` | Turn arrows, knob tilts |
@@ -207,6 +217,7 @@ hashes:
 | 006_017_006 | ID5_1803-510-1749MA Build 71 | not tried in a car yet |
 | NBTevo_ID5_1607_Release | ID5_1607-490-1610T Build 153 (BMW F20) | mapped by a contributor; Full-screen CarPlay **tested in a car**; that build's MINI layout has no CarPlay state to widen |
 | NBTevo_ID5_1811_Release | ID5_1811-490-1827D Build 34 (BMW F32) | mapped by a contributor; turn arrows and knob tilts **tested in a car**, Full-screen CarPlay not yet |
+| NBTevo_ID5_1703_Release | ID5_1703-490-1650HA Build 79 (BMW F22, NBTevo_K17052I) | the installer's scan of a car's HMI, with which the full install ran in that car (full screen with split screen off, knob tilts, touchpad, HUD directions on the 6WA) |
 | NBTevo_ID5_1803_Release | ID5_1803-510-1749I Build 66 (BMW F30) | the installer's scan of a car's HMI, with which the full install ran in that car |
 | NBTevo_ID5_1903_Release | ID5_1903-490-1837J Build 41 (BMW F25, F36) | mapped from a car's HMI (`027cf939...`); full install not tried in a car. Another HmiMain3D of this build name (`233ac909...`, issue #27) goes through the scan |
 | NBTevo_ID5_1807_Release | ID5_1807-490-1809H Build 29 (BMW F10/F11 retrofit) | mapped from a car's HMI; full install not tried in a car |
@@ -274,7 +285,7 @@ sh carplay-advanced.sh hud-probe              # HUD shows nothing? asks the clus
                                               # ones you see; saved in BACKUP/ for an issue
 ```
 
-Options: `--hud` / `--full`, `--cluster chs|most|kombi|both` (where the turn arrows go; the default is `chs`, clusterhud), `--yes`
+Options: `--hud` / `--full`, `--cluster chs|kombi` (where the turn arrows go; the default is `chs`, clusterhud), `--yes`
 (no questions), `--host user@address`, `--help`.
 
 What changes on the head unit: the plugin folder, the settings folder, the clusterhud folder, and **one line** in the boot script
@@ -335,8 +346,7 @@ The short version; [AGENTS.md](AGENTS.md) has everything: every hook, address, f
 - **Knob, touchpad and zoom** reach CarPlay as real CarPlay input: `libcppinch.so`, preloaded into the head unit's Connectivity
   process, adds directions to the knob, the touchpad's second finger, and the knob's map zoom.
 - **Turn arrows**: `librghook.so`, preloaded into the iPod/CarPlay process (`mm-ipod`), decodes the iPhone's iAP2 route guidance.
-  By default it draws the pictures and hands them to clusterhud. With `--cluster most|kombi|both` the plugin draws them on the MOST
-  `HUDTerminal` itself, or sends them to the Ethernet KOMBI.
+  By default it draws the pictures and hands them to clusterhud. With `--cluster kombi` it sends them to the Ethernet KOMBI.
 - **The map** comes from CarPlay's alternate screen, which the Connectivity hook asks the iPhone for. `libcppip.so` decodes it in
   software and sends it to clusterhud as pictures.
 

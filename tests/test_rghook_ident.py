@@ -20,6 +20,7 @@ HARNESS = r'''
 #undef write
 extern int open(const char *, int, ...); extern int close(int); extern long read(int, void *, unsigned long);
 extern int printf(const char *, ...); extern int unlink(const char *); extern int sscanf(const char *, const char *, ...);
+int spawnle(int m, const char *p, const char *a, ...) { return -1; }  /* the session watcher (rg_watch_once): not run here */
 static long h_read(int fd, void *b, size_t n) { return read(fd, b, n); }
 static int h_open(const char *p, int f, ...) { return open(p, f); }
 int main(int argc, char **argv) {   /* argv[1]: the message in hex */

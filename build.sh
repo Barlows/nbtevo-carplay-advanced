@@ -21,10 +21,12 @@ for var, path in zip(sys.argv[1::2], sys.argv[2::2]):
     print("const Word %s[] = {" % var)
     for w in d["words"]: print("  { %s, 0x%s, 0x%s }," % (w["addr"], w["orig"], w["new"]))
     print("};")
-' kTilt006 src/tilt_006.json kTilt1703 src/tilt_1703.json kTilt1607 src/tilt_1607.json kTilt1811 src/tilt_1811.json kTilt1903 src/tilt_1903.json kTilt1807 src/tilt_1807.json kTilt1803i src/tilt_1803i.json > out/tilt.inc
+' kTilt006 src/tilt_006.json kTilt1703 src/tilt_1703.json kTilt1607 src/tilt_1607.json kTilt1811 src/tilt_1811.json kTilt1903 src/tilt_1903.json kTilt1807 src/tilt_1807.json kTilt1803i src/tilt_1803i.json kTilt1703b79 src/tilt_1703b79.json > out/tilt.inc
 
 # the plugin (loaded by the HMI)
-$CC "${CF[@]}" -I. -c src/cpm.cpp -o out/cpm.o
+# HUD_NO_MOST (2.0.0-beta.7): hud.h sends nothing on MOST; everything for the cluster / HUD goes through clusterhud. Its DSI client
+# only listens (factory signs for the service, hudseen.h).
+$CC "${CF[@]}" -DHUD_NO_MOST -I. -c src/cpm.cpp -o out/cpm.o
 
 # soname stand-ins for QNX libc and the HMI's two frameworks. Two details make the outputs byte-identical to a link against the real
 # libraries: the frameworks define _end/_edata/__bss_start/__exidx_* (lld then adds its own to libCarPlayMenu.so, in this order), and their bmw:: functions are typed
@@ -51,7 +53,7 @@ $CC "${CF[@]}" -x c -c src/pinch.c -o out/pinch.o
 $CC "${CF[@]}" -x c -c src/reboot.c -o out/reboot.o
 "${LD[@]}" -soname libcpreboot.so -o $OUT/libcpreboot.so out/reboot.o "${LIBS[@]}"
 # installer probe: which cluster output the car has (Ethernet KOMBI or MOST); LD_PRELOAD=libcpprobe.so /bin/cat (see src/probe.cpp; also clears a left-over KOMBI arrow for librghook-kombi.so)
-$CC "${CF[@]}" -c src/probe.cpp -o out/probe.o
+$CC "${CF[@]}" -DHUD_NO_MOST -c src/probe.cpp -o out/probe.o
 "${LD[@]}" -soname libcpprobe.so -o $OUT/libcpprobe.so out/probe.o "${LIBS[@]}"
 # G30 picture-in-picture player for CarPlay's cluster screen (src/pipplayer.cpp): LD_PRELOAD=libcppip.so /bin/cat, started by the
 # alt-screen probe in Connectivity when the switch pip is on
@@ -97,19 +99,14 @@ fi
 $CC -target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access \
       -Wno-incompatible-library-redeclaration -Wno-builtin-requires-header -c src/rghook.c -o out/rghook.o
 "${LD[@]}" -soname librghook.so -o $OUT/librghook.so out/rghook.o "${LIBS[@]}"
-# ... and its variants, one of which the installer puts in place of librghook.so (same soname: the mm-ipod wrapper preloads
-# "librghook.so"): -kombi sends the guidance to an Ethernet KOMBI (src/rgkombi.cpp); -most draws it on the MOST HUDTerminal from
-# mm-ipod (src/rghud.cpp, the plugin's hud.h), for installs without the menu plugin; -both does the two. The C++ parts each keep hidden
-# copies of the EABI memcpy/memclr helpers: --allow-multiple-definition keeps one.
+# ... and its variant -kombi, which the installer puts in place of librghook.so on cars with an Ethernet KOMBI (same soname: the
+# mm-ipod wrapper preloads "librghook.so"; src/rgkombi.cpp, SOME/IP). -most / -both (drawn on MOST from mm-ipod through hud.h) are
+# gone since 2.0.0-beta.7: on MOST only the clusterhud service sends (-chs below). The C++ part keeps hidden copies of the EABI
+# memcpy/memclr helpers: --allow-multiple-definition keeps one.
 $CC "${CF[@]}" -c src/rgkombi.cpp -o out/rgkombi.o
-$CC "${CF[@]}" -c src/rghud.cpp -o out/rghud.o
-for v in kombi most both; do
-  case $v in kombi) D=(-DRGHOOK_KOMBI); O=(out/rgkombi.o) ;; most) D=(-DRGHOOK_MOST); O=(out/rghud.o) ;;
-              both) D=(-DRGHOOK_KOMBI -DRGHOOK_MOST); O=(out/rgkombi.o out/rghud.o) ;; esac
-  $CC -target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access "${D[@]}" \
-        -Wno-incompatible-library-redeclaration -Wno-builtin-requires-header -c src/rghook.c -o out/rghook-$v.o
-  "${LD[@]}" --allow-multiple-definition -soname librghook.so -o $OUT/librghook-$v.so out/rghook-$v.o "${O[@]}" "${LIBS[@]}"
-done
+$CC -target armv7-none-eabi -march=armv7-a -mfloat-abi=soft -ffreestanding -fPIC -Os -mno-unaligned-access -DRGHOOK_KOMBI \
+      -Wno-incompatible-library-redeclaration -Wno-builtin-requires-header -c src/rghook.c -o out/rghook-kombi.o
+"${LD[@]}" --allow-multiple-definition -soname librghook.so -o $OUT/librghook-kombi.so out/rghook-kombi.o out/rgkombi.o "${LIBS[@]}"
 # -chs (the default sender): CarPlay draws its own pictures (src/rgchsdraw.cpp, hudshapes.h) and the clusterhud service delivers them
 # (src/rgchs.c, a client of github.com/st1ng/clusterhud-service). The client library is compiled in from a clusterhud checkout, nothing of it is
 # copied into this repository: CLUSTERHUD_SRC (default ../clusterhud next to this repository; a worktree needs the variable). Without the

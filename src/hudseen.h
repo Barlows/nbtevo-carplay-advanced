@@ -47,11 +47,20 @@ long (*g_seenSendto)(int, const void *, unsigned long, int, const void *, unsign
 // the installer's cluster file (HUD_SWITCHES "cluster", as kombiOnly reads it): "chs"
 bool seenWanted() {
   int fd = open(HUD_SWITCHES "cluster", 0);
+#ifdef HUD_NO_MOST
+  // 2.0.0-beta.7: clusterhud is the one MOST sender whatever the file says, except with the Ethernet KOMBI ("kombi")
+  if (fd < 0)
+    return true;
+#else
   if (fd < 0)
     return false;
+#endif
   char b[8] = { 0 };
   long n = read(fd, b, sizeof b - 1);
   close(fd);
+#ifdef HUD_NO_MOST
+  return !(n >= 1 && b[0] == 'k');
+#endif
   return n >= 3 && b[0] == 'c' && b[1] == 'h' && b[2] == 's';
 }
 

@@ -17,11 +17,11 @@
   203     Map detail: Normal (1x), 1.25x, Sharper (1.5x), 1.75x, Sharpest (2x)
   171     Map colours: 64 colours, 128 colours, All colours (slower)
   223     Tester options: MOST type >, Wait time >, All calls on MOST High, HUD debug log, Detailed clusterhud log, Old pinch zoom
-             for the knob, Size probe, Sample video, FPS counter, Picture when free, No clear before picture, Frame rate >, Check
-             Control filter
+             for the knob, Size probe, Sample video, FPS counter, Map only while guiding, Picture when free, No clear before
+             picture, Frame rate >, Check Control filter
   226       MOST type: Automatic, Type 0 (control), Type 1 (MOST High), Type 4 (batch)
   612       Wait time: Wait for answer, 10 ms, 20 ms, 50 ms, 75 ms
-  672       Frame rate: 10 fps, 15 fps, 20 fps
+  672       Frame rate: 10 fps, 15 fps, 20 fps, 25 fps, 30 fps, 40 fps
   121   Car and HUD type: Automatic, BMW 6WA cluster, BMW 6WB cluster, BMW 6WB cluster + HUD, BMW 6WB, HUD only, MINI
    41   iDrive controller: Knob tilts in CarPlay, Touchpad >
    44     Touchpad: Use touchpad, Tap to click, Two-finger tap goes back, Touchpad sensitivity >
@@ -75,17 +75,19 @@
   362 HUD debug log: Writes HUD messages to the log, for bug reports.
   364 Detailed clusterhud log: Adds detail to the clusterhud service log, for bug reports.
   366 Old pinch zoom for the knob: Knob zoom uses the old two-finger pinch instead of CarPlay's own map zoom.
-  601 Size probe: Sends test pictures of 2 to 63 KB, each as one MOST type 1 packet. See the log.
-  652 Sample video: Plays a 20 s moving test picture in the HUD without an iPhone, one MOST type 1 packet a picture. Pictures a
-         second go to the log.
+  601 Size probe: Sends test pictures of 2 to 63 KB through clusterhud, 2 s each, over the map. See the log.
+  652 Sample video: Plays a 15 s moving test picture over the map through clusterhud, without an iPhone. Pictures a second go to the
+         log.
   645 FPS counter: Writes a number from 1 to 100 in the corner of the map picture, one up per picture. Shows how many pictures a
          second arrive. Applies after a restart.
+  737 Map only while guiding: Shows the map only while the iPhone guides a route (Apple Maps, and apps that send route guidance to
+         the car). Waze may send none: then no map. At once.
   660 Picture when free: Sends the newest map picture as soon as the cluster has taken the last one, instead of at most every 50 ms.
          Less delay. Applies after a restart.
   668 No clear before picture: Leaves out the clear before each map picture after the first: one call per picture instead of two.
          Applies after a restart.
-  675 Frame rate: How many pictures a second the iPhone sends for the HUD map. More can mean less delay but more work for the head
-         unit. Applies after a restart.
+  675 Frame rate: How many pictures a second the iPhone sends for the map (25 by default). More can mean less delay but more work for
+         the head unit. Applies after a restart.
   609 Check Control filter: Hooks the HMI to log Check Control popups; IDs in cc_filter get none. Off by default. Applies after a
          restart.
   272 Turn arrows in cluster and HUD: The iPhone's next turn as an arrow, as BMW navigation shows it., (image)
@@ -167,6 +169,7 @@
       <raAction id="597"/>
       <raAction id="648"/>
       <raAction id="640"/>
+      <raAction id="732"/>
       <raAction id="655"/>
       <raAction id="663"/>
       <hmiAction id="671" target="672"/>
@@ -311,6 +314,8 @@
       <textIdModel id="650" textId="163"><synonyms/></textIdModel>
       <raBoolModel id="641"/>
       <textIdModel id="642" textId="161"><synonyms/></textIdModel>
+      <raBoolModel id="733"/>
+      <textIdModel id="734" textId="179"><synonyms/></textIdModel>
       <raBoolModel id="656"/>
       <textIdModel id="657" textId="165"><synonyms/></textIdModel>
       <raBoolModel id="664"/>
@@ -435,6 +440,7 @@
       <textIdModel id="599" textId="151"><synonyms/></textIdModel>
       <textIdModel id="654" textId="164"><synonyms/></textIdModel>
       <textIdModel id="647" textId="162"><synonyms/></textIdModel>
+      <textIdModel id="739" textId="180"><synonyms/></textIdModel>
       <textIdModel id="662" textId="166"><synonyms/></textIdModel>
       <textIdModel id="670" textId="168"><synonyms/></textIdModel>
       <textIdModel id="677" textId="170"><synonyms/></textIdModel>
@@ -505,6 +511,7 @@
       <raPreviewModel id="600" modelType="StatePreview" previewState="601"/>
       <raPreviewModel id="651" modelType="StatePreview" previewState="652"/>
       <raPreviewModel id="644" modelType="StatePreview" previewState="645"/>
+      <raPreviewModel id="736" modelType="StatePreview" previewState="737"/>
       <raPreviewModel id="659" modelType="StatePreview" previewState="660"/>
       <raPreviewModel id="667" modelType="StatePreview" previewState="668"/>
       <raPreviewModel id="674" modelType="StatePreview" previewState="675"/>
@@ -645,6 +652,7 @@
           <button action="597" id="602" model="598" previewModel="600" text=""/>
           <button action="648" id="649" model="650" previewModel="651" text=""/>
           <checkbox action="640" id="643" model="641" previewModel="644" text="" textModel="642"/>
+          <checkbox action="732" id="735" model="733" previewModel="736" text="" textModel="734"/>
           <checkbox action="655" id="658" model="656" previewModel="659" text="" textModel="657"/>
           <checkbox action="663" id="666" model="664" previewModel="667" text="" textModel="665"/>
           <button action="671" id="678" model="673" previewModel="674" text=""/>
@@ -905,6 +913,11 @@
       <hmiState id="645" text="FPS counter" textModel="642">
         <components>
           <label id="646" model="647" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="737" text="Map only while guiding" textModel="734">
+        <components>
+          <label id="738" model="739" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
         </components>
       </hmiState>
       <hmiState id="660" text="Picture when free" textModel="657">
