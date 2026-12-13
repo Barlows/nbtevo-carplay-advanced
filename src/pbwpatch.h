@@ -409,14 +409,15 @@ inline bool sameBytes(const u8 *a, const u8 *b, u32 n) {
       return false;
   return true;
 }
-// Whether pat occurs anywhere in b[0..n) (a plain scan; the named layout's state header is the only pattern used this way).
-inline bool hasBytes(const u8 *b, u32 n, const u8 *pat, u32 pn) {
+// The offset of pat in b[0..n), or n if absent. Anchoring the search on a pattern whose first byte is rare in a protobuf file
+// (the 'L' of a name, say) makes the scan cheap; callers verify the bytes around the hit.
+inline u32 findBytes(const u8 *b, u32 n, const u8 *pat, u32 pn) {
   if (pn > n)
-    return false;
+    return n;
   for (u32 i = 0; i + pn <= n; i++)
     if (sameBytes(b + i, pat, pn))
-      return true;
-  return false;
+      return i;
+  return n;
 }
 // The CarPlay slot, found by shape. Precedence (commonForm): 006's exact state+slot pattern first; then, if the named layout's
 // state header is present, the named forms by their patterns (the encoding is file-wide, so the index scan is skipped: its shapes
@@ -576,7 +577,8 @@ inline Form commonForm(const u8 *b, u32 n, Slot &sl) {
     sl.selects = 1;  // the exact pattern counts as the one select slot; the index scan did not run
     return kFsSelect;
   }
-  if (hasBytes(b, n, kState1703, sizeof kState1703)) {  // a named layout (LT_State_CarPlay): its forms only
+  u32 namedAt = findBytes(b, n, kState1703 + 4, sizeof kState1703 - 4);  // "LT_State_CarPlay", anchored on its first byte
+  if (namedAt != n && namedAt >= 4 && sameBytes(b + namedAt - 4, kState1703, 4)) {  // a named layout: its forms only
     if (hasFullscreenNamed(b, n))
       return kFsNamedFlag;
     if (findPlain1703(b, n, sl))

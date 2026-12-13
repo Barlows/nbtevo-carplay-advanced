@@ -415,6 +415,8 @@ class Layout(unittest.TestCase):
         tail = ld(3, b'junkjunk') + varint(5 << 3 | 1) + b'\x01\x02\x03\x04\x05\x06\x07\x08'
         self.assertEqual(self.run_formcounts(extra + bmw_carplay_1607() + tail), ('lit', 0, 1, 1))
         self.assertEqual(self.run_formcounts(extra + bmw_carplay_namedflag()), ('namedflag', 0, 0, 0))
+        # the name alone in a junk field is not a named layout: the header bytes before it must match too
+        self.assertEqual(self.run_formcounts(ld(3, b'LT_State_CarPlay') + bmw_carplay_1607()), ('lit', 0, 1, 1))
         self.assertEqual(self.run_formcounts(bmw_carplay_1607() + b'\xff'), ('none', 0, 1, 0))   # truncated field after the slot
         self.assertEqual(self.run_formcounts(b'\xff' + bmw_carplay_1607()), ('none', 0, 0, 0))   # malformed before it
 

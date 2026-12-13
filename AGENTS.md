@@ -1051,7 +1051,9 @@ display layer does; it is now fitted to the HUD's width, `fitRoad` below).
   `IsCarPlayFullscreen`, or a fixed width; a plugin link is named). Then a verdict (known build / scanned iDrive 5 with or without
   the flag code / incomplete scan / iDrive 6 = coding of 0x9c71, no plugin patch) and, where the plugin can do full screen, how it is
   undone. Writes `CHECK-<time>.txt` next to the script (versions, hashes, the scan; never vehicle data) and prints a pre-filled issue
-  link. A string search is all it does with the layouts; `pbwpatch.h` stays the authority on what the plugin can patch. Options: `--host`, `--dry-run`, `--restart-hmi`, `--yes`, `--full` / `--hud`, `--cluster most|kombi|both`.
+  link. A pattern count is all it does with the layouts (the same slot shapes, counted in hex; a named layout is keyed only when the
+  flag operand appears once, exactly as in `pbwpatch.h`'s named slot pattern); `pbwpatch.h` stays the authority on what the plugin
+  can patch. Options: `--host`, `--dry-run`, `--restart-hmi`, `--yes`, `--full` / `--hud`, `--cluster most|kombi|both`.
 - Known limitation: a second HUD-only install on top of one stops at "mm-ipod is missing or already a link".
 - The tests redirect the path constants (one `NAME=` line each) and stub `uname`, `pidin`, `on`, `ssh`, `mount`, `df`, `sync`,
   `OnOffDSICommander`, `nc` and the probe host. A new path constant needs an entry in `tests/test_installer.py`.
