@@ -1324,7 +1324,12 @@ data goes. `struct chs_guidance` goes on every update anyway (the service ranks 
   The client's sources are not copied here; the service is: `build.sh` copies the checkout's `plugin/libclusterhud-svc.so` and
   `plugin/clusterhud.version` into `plugin/` (built there with its `./build.sh`; the build stops if the checkout has no built service, and
   fails when neither the checkout nor `plugin/` has the two). Without the checkout `plugin/` keeps the committed `librghook-chs.so` and the
-  two service files. Exactly one set of
+  two service files. **clusterhud 0.5.10** (the G30 / Supra map and guidance video, "Show: Guidance in HUD / cluster", "Map in HUD / cluster"):
+  its picture-in-picture back end sends what a real G30's head unit was seen to send, not the first form: resource check, an 800 x 480 resource
+  (depth 0, packaging 1), a type-7 detailed maneuver carrying it, the description naming that maneuver, an 84-byte header row with the map
+  context word, and a window of the head unit's own shape on the second display (title `268444456`, RGBA, z-order 1000). Run in the emulated
+  g30-high on the HUD and on the cluster (the picture shows); the real unit's reaction is not known (docs/PIP_MODELS.md in clusterhud).
+  Exactly one set of
   hidden `__aeabi_mem*` helpers is in the object (clusterhud's `chs_aeabi.c`; `rghook.c` and `rgchsdraw.cpp` have none, and the 1.5.x
   C++ senders are not linked, so no `--allow-multiple-definition`); the build checks that no `aeabi` symbol is undefined and that there is one `__aeabi_memcpy`.
   The other four outputs are byte for byte what they were: the extra `rg_view` fields exist only under `RGHOOK_CHS`.
