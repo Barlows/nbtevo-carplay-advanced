@@ -912,43 +912,41 @@ $(grep -v '^hmi ' "$WORK/build.tab")"
         # side panel, vec3(ref, ref constant, ref own) (1703 Build 79), or 006's select (IsCarPlayFullscreen ? screenW :
         # smallScreenW). Nothing here names a build or a state index: count the shapes the plugin's matcher counts.
         lf_idx=
-        if ! grep LT_State_CarPlay "$lf" >/dev/null 2>&1; then
-            # Preferred for the BMW layout: the plugin's own detector, via tools/layout_counts.sh next to this script (compiled
-            # for the host; needs a C++ compiler). It reports the form and candidate counts it would act on. The regex counts
-            # below are the fallback (a standalone copy of this script, no compiler, or CPM_NO_LAYOUT_COUNTS=1).
-            if [ "$1" = BMW ] && [ -z "${CPM_NO_LAYOUT_COUNTS:-}" ]; then
-                case $0 in /*) lf_dir=$(dirname -- "$0") ;; *) lf_dir=$PWD/$(dirname -- "$0") ;; esac
-                if [ -f "$lf_dir/tools/layout_counts.sh" ]; then
-                    lf_out=$(sh "$lf_dir/tools/layout_counts.sh" "$lf" 2>/dev/null)
-                    lf_tail=${lf_out#*bytes  }
-                    lf_form=${lf_tail%% *}
-                    lf_sel=${lf_tail#*selects=}; lf_sel=${lf_sel%% *}
-                    lf_slo=${lf_tail#*slots=}; lf_slo=${lf_slo%% *}
-                    lf_pan2=${lf_tail#*panels=}; lf_pan2=${lf_pan2%% *}
-                    case $lf_form in
-                        select) lf_idx=flagidx ;;
-                        lit) lf_idx=lit ;;
-                        ref) lf_idx=ref ;;
-                        oversize) lf_idx=none ;;
-                        none)
-                            if [ "$lf_sel" = 0 ] && [ "$lf_slo" = 1 ] && [ "$lf_pan2" = 0 ]; then
-                                lf_hex=$(od -An -v -tx1 "$lf" | tr -dc 0-9a-f)
-                                lf_match=$(printf '%s' "$lf_hex" | grep -Eo '08151002100210021a0b12090a072a051d([0-9a-f]{2}){4}1a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}120220041a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}12022001' | grep -v '1d00000000' || true)
-                                lf_wide=no
-                                printf '%s' "$lf_hex" | grep -q '1a0b12090a072a051d0000fa44' && lf_wide=yes
-                                lf_hex=
-                                case "$lf_match" in *1d0000b444*) if [ "$lf_wide" = yes ]; then lf_idx=litwide; else lf_idx=nopanel; fi ;; *) lf_idx=nopanel ;; esac
-                            elif [ "$lf_sel" -gt 0 ] || [ "$lf_slo" -gt 1 ]; then
-                                lf_idx=ambiguous
-                            else
-                                lf_idx=none
-                            fi ;;
-                    esac
-                fi
+        # Preferred for the BMW layout: the plugin's own detector, via tools/layout_counts.sh next to this script (compiled for
+        # the host; needs a C++ compiler). A definite form, or candidate counts, are reported exactly as the plugin would act on
+        # them. Anything else (no tool, no compiler, CPM_NO_LAYOUT_COUNTS=1, an inconclusive fragment) falls back to the pattern
+        # counts below, which is also what a standalone copy of this script uses.
+        if [ "$1" = BMW ] && [ -z "${CPM_NO_LAYOUT_COUNTS:-}" ]; then
+            case $0 in /*) lf_dir=$(dirname -- "$0") ;; *) lf_dir=$PWD/$(dirname -- "$0") ;; esac
+            if [ -f "$lf_dir/tools/layout_counts.sh" ]; then
+                lf_out=$(sh "$lf_dir/tools/layout_counts.sh" "$lf" 2>/dev/null)
+                lf_tail=${lf_out#*bytes  }
+                lf_form=${lf_tail%% *}
+                lf_sel=${lf_tail#*selects=}; lf_sel=${lf_sel%% *}
+                lf_slo=${lf_tail#*slots=}; lf_slo=${lf_slo%% *}
+                lf_pan2=${lf_tail#*panels=}; lf_pan2=${lf_pan2%% *}
+                case $lf_form in
+                    select) lf_idx=flagidx ;;
+                    namedflag) lf_idx=namedflag ;;
+                    plain1703) lf_idx=plain1703 ;;
+                    lit) lf_idx=lit ;;
+                    ref) lf_idx=ref ;;
+                    oversize) lf_idx=none ;;
+                    none)
+                        if [ "$lf_sel" = 0 ] && [ "$lf_slo" = 1 ] && [ "$lf_pan2" = 0 ]; then
+                            lf_hex=$(od -An -v -tx1 "$lf" | tr -dc 0-9a-f)
+                            lf_match=$(printf '%s' "$lf_hex" | grep -Eo '08151002100210021a0b12090a072a051d([0-9a-f]{2}){4}1a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}120220041a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}12022001' | grep -v '1d00000000' || true)
+                            lf_wide=no
+                            printf '%s' "$lf_hex" | grep -q '1a0b12090a072a051d0000fa44' && lf_wide=yes
+                            lf_hex=
+                            case "$lf_match" in *1d0000b444*) if [ "$lf_wide" = yes ]; then lf_idx=litwide; else lf_idx=nopanel; fi ;; *) lf_idx=nopanel ;; esac
+                        elif [ "$lf_sel" -gt 0 ] || [ "$lf_slo" -gt 1 ]; then
+                            lf_idx=ambiguous
+                        fi ;;
+                esac
             fi
-            if [ -n "$lf_idx" ]; then
-                : # the detector above decided it
-            else
+        fi
+        if [ -z "$lf_idx" ] && ! grep LT_State_CarPlay "$lf" >/dev/null 2>&1; then
             lf_hex=$(od -An -v -tx1 "$lf" | tr -dc 0-9a-f)
             lf_lit='08151002100210021a0b12090a072a051d([0-9a-f]{2}){4}1a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}120220041a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}12022001'
             lf_ref='08151002100210021a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}120220041a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}120220041a[0-9a-f]{2}0a[0-9a-f]{2}08([0-9a-f]{2}){1,3}12022001'
@@ -978,7 +976,6 @@ $(grep -v '^hmi ' "$WORK/build.tab")"
             else
                 lf_idx=none
             fi
-            fi
         fi
         if [ "$lf_idx" = lit ]; then
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay slot by shape: a literal width, the plugin widens it$lk" >&2
@@ -995,6 +992,11 @@ $(grep -v '^hmi ' "$WORK/build.tab")"
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay slots by shape: more than one candidate, nothing is written$lk" >&2
         elif [ "$lf_idx" = none ]; then
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, no CarPlay slot found (CarPlay's place comes from another layout)$lk" >&2
+        elif [ "$lf_idx" = namedflag ]; then
+            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, LT_State_CarPlay keyed on IsCarPlayFullscreen$lk" >&2
+            echo flag
+        elif [ "$lf_idx" = plain1703 ]; then
+            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, LT_State_CarPlay with a fixed width (no IsCarPlayFullscreen)$lk" >&2
         elif [ "$(od -An -v -tx1 "$lf" | tr -dc 0-9a-f | grep -Eo '1a1b0a1512134973436172506c617946756c6c73637265656e12022000' | wc -l | tr -d ' ')" = 1 ]; then
             # the flag operand exactly as the plugin's named slot pattern (kSlotNamed in pbwpatch.h) has it, once
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, LT_State_CarPlay keyed on IsCarPlayFullscreen$lk" >&2

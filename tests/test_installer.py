@@ -1132,6 +1132,37 @@ class FromComputerTest(Base):
         self.assertIn('LT_State_CarPlay with a fixed width (no IsCarPlayFullscreen)', out)
         self.assertNotIn('keyed on IsCarPlayFullscreen', out)
 
+    @unittest.skipUnless(shutil.which('clang++') or shutil.which('c++'), 'no C++ compiler for tools/layout_counts.sh')
+    def test_check_layout_named_via_detector(self):
+        """With tools/layout_counts.sh beside the script, a named layout is reported by the detector's form (full named slot
+        patterns from pbwpatch.h, wrapped in their state); without it, the operand count reports the same verdict."""
+        hdr = bytes.fromhex('0a1212104c545f53746174655f436172506c6179')
+        named_slot = bytes.fromhex('08151002100210021a50124e2a4c0812100b100210021a1b0a1512134973436172506c617946756c6c73637265656e120220001a0f0a09120773637265656e57120220041a140a0e120c736d616c6c53637265656e57120220041a100a0a120864656661756c7444120220041a1b0a15121365506172616d5f57696467657448656967687412022001')
+        common_slot = bytes.fromhex('08151002100210021a140a0e120c736d616c6c53637265656e57120220041a100a0a120864656661756c7444120220041a1b0a15121365506172616d5f57696467657448656967687412022001')
+        panel = bytes.fromhex('08151002100210021a140a0e120c736d616c6c53637265656e57120220041a0b12090a072a051d00000000')
+
+        def fld1(payload):
+            out = bytearray(b'\x0a')
+            n = len(payload)
+            while n >= 0x80:
+                out.append((n & 0x7f) | 0x80)
+                n >>= 7
+            out.append(n)
+            return bytes(out) + payload
+
+        (self.root / 'tools').mkdir(exist_ok=True)
+        shutil.copy(HERE / 'tools' / 'layout_counts.sh', self.root / 'tools' / 'layout_counts.sh')
+        (self.root / 'src').mkdir(exist_ok=True)
+        shutil.copy(HERE / 'src' / 'pbwpatch.h', self.root / 'src' / 'pbwpatch.h')
+        self.p['LAYOUT_COMMON_ID5'].write_bytes(fld1(hdr + named_slot))
+        out = self.computer('check')
+        self.assertIn('LT_State_CarPlay keyed on IsCarPlayFullscreen', out)
+        out = self.computer('check', CPM_NO_LAYOUT_COUNTS='1')
+        self.assertIn('LT_State_CarPlay keyed on IsCarPlayFullscreen', out)
+        self.p['LAYOUT_COMMON_ID5'].write_bytes(fld1(hdr + common_slot + panel))
+        out = self.computer('check')
+        self.assertIn('LT_State_CarPlay with a fixed width (no IsCarPlayFullscreen)', out)
+
     def test_check_layout_by_index_keyed(self):
         """1807-490 Build 29 (issue #59) and the 1911 / 2103 / 2111 HMIs: states by index, 006's slot keyed on IsCarPlayFullscreen
         with the build's own indices (this one 1911's, from its common layout): check recognises it once, not twice."""

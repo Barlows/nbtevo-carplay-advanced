@@ -1053,10 +1053,11 @@ display layer does; it is now fitted to the HUD's width, `fitRoad` below).
   `IsCarPlayFullscreen`, or a fixed width; a plugin link is named). Then a verdict (known build / scanned iDrive 5 with or without
   the flag code / incomplete scan / iDrive 6 = coding of 0x9c71, no plugin patch) and, where the plugin can do full screen, how it is
   undone. Writes `CHECK-<time>.txt` next to the script (versions, hashes, the scan; never vehicle data) and prints a pre-filled issue
-  link. For an index-named BMW layout it prefers the plugin's own detector (`tools/layout_counts.sh` beside the script, compiled
-  for the host) and falls back to counting the same slot shapes in hex (a standalone copy of the script, no compiler, or
-  `CPM_NO_LAYOUT_COUNTS=1`); a named layout is keyed only when the flag operand appears once, exactly as in `pbwpatch.h`'s named
-  slot pattern. `pbwpatch.h` stays the authority on what the plugin can patch. Options: `--host`, `--dry-run`, `--restart-hmi`, `--yes`, `--full` / `--hud`, `--cluster most|kombi|both`.
+  link. For a BMW layout it prefers the plugin's own detector (`tools/layout_counts.sh` beside the script, compiled for the host):
+  a definite form is reported exactly as the plugin would act on it. Anything inconclusive (a standalone copy of the script, no
+  compiler, `CPM_NO_LAYOUT_COUNTS=1`, a fragment) falls back to counting the same slot shapes in hex, and a named layout is keyed
+  only when the flag operand appears once, exactly as in `pbwpatch.h`'s named slot pattern. `pbwpatch.h` stays the authority on
+  what the plugin can patch. Options: `--host`, `--dry-run`, `--restart-hmi`, `--yes`, `--full` / `--hud`, `--cluster most|kombi|both`.
 - Known limitation: a second HUD-only install on top of one stops at "mm-ipod is missing or already a link".
 - The tests redirect the path constants (one `NAME=` line each) and stub `uname`, `pidin`, `on`, `ssh`, `mount`, `df`, `sync`,
   `OnOffDSICommander`, `nc` and the probe host. A new path constant needs an entry in `tests/test_installer.py`.
