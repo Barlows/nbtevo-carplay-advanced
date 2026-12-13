@@ -362,6 +362,7 @@ int carLevel() {
 void optPath(int i, char *buf, unsigned cap) {
   snprintf(buf, cap, "%s/%s", kCfgDir, g_options[i].file);
 }
+void coloursAllOnce();
 void loadOptions() {
   char p[128];
   for (int i = 0; i < OPT_N; i++) {
@@ -393,6 +394,7 @@ void loadOptions() {
     flagSet(p, true);
     logLine("CarPlayMenu: switches of the old menu carried over (Enable touchpad / Tap touchpad as click)");
   }
+  coloursAllOnce();
   unlink(kRestart);
 }
 
@@ -2184,7 +2186,7 @@ void setOpt(int i, bool on) {
 // "CarPlay map in HUD (beta)": the iPhone's cluster map (CarPlay's alternate screen, altscreen.h) decoded and drawn in the HUD's map
 // area through clusterhud (hudvideo.h, sender 1). Needs two switch files with numbers, so not setOpt's "1":
 //  - hud_video: on = back from hud_video.off (the numbers set before, e.g. the full-width HUD of the F54) or, the first time, the
-//    nominal map box "248 116 64 0 0 438 0 1 40" (64 colours, sender 1 = clusterhud, palette kept at 40 %; full width stays an opt-in
+//    nominal map box "248 116 0 0 0 438 0 1 40" (all colours since 2.0.0-beta.8, 64 before; sender 1 = clusterhud, palette kept at 40 %; full width stays an opt-in
 //    by hand); off = renamed to hud_video.off, numbers kept;
 //  - alt_screen (and alt_screen_url) when there is none: "248 116 2 1 2 16 1 300 10" (LIVI's description, stream 111 taken, show the
 //    map, 300 dpi, 10 fps) and URL 9 of the car session of 2026-12-09 (map only, the car centred); written only then, marked by
@@ -2194,7 +2196,7 @@ void setOpt(int i, bool on) {
 // video on (open): hence beta, off by default.
 const char *const kHudVideoAlt = "248 116 2 1 2 16 1 300 25";
 const char *const kHudVideoUrl = "maps:/car/instrumentcluster/map?showETA=no&maneuverLayout=topAligned&showSpeedLimit=no";
-const char *const kHudVideoDef = "248 116 64 0 0 438 0 1 40";
+const char *const kHudVideoDef = "248 116 0 0 0 438 0 1 40";
 // "CarPlay guidance in HUD (beta)", native guidance: CarPlay's own turn card (DashBoard's instruction card, itemType 2: maneuver arrow,
 // distance, street; no map) asked for with this URL and drawn by the same player as C05 pictures. The card changes only at a new
 // distance or maneuver (DiPlay: 0-5 kbit/s against 0.3-4 Mbit/s for the map), so few pictures go over MOST. Car-untested.
@@ -2357,9 +2359,34 @@ void mapFile(const char *name, const char *def, char *out, unsigned cap) {
     fileWrite(out, def);
   }
 }
+// 2.0.0-beta.8: the CarPlay map in all colours by default everywhere (clusterhud 0.5.9 sends the client's pixels as given; 64 was the
+// default up to beta.7). Once per car (marker colours_all): a hud_video / hud_video.off still at the old default 64 becomes 0; a
+// tester's 128, or 64 picked again after this, stays.
+void prefWrite(const char *key, const char *value);
+void coloursAllOnce() {
+  char m[128];
+  snprintf(m, sizeof m, "%s/colours_all", kCfgDir);
+  if (flagGet(m))
+    return;
+  const char *const names[2] = { "hud_video", "hud_video.off" };
+  for (int i = 0; i < 2; i++) {
+    char p[128];
+    int v[10];
+    snprintf(p, sizeof p, "%s/%s", kCfgDir, names[i]);
+    int n = numsRead(p, v, 10);
+    if (n >= 3 && v[2] == 64) {
+      v[2] = 0;
+      numsWrite(p, v, n);
+      prefWrite("bmp_colours", 0);  // no tester cut in the service either
+      logLine("CarPlayMenu: Map colours: All colours (the new default; 64 was the old one)");
+    }
+  }
+  mkdir(kCfgDir, 0777);
+  fileWrite(m, "1");
+}
 void mapRead(int *hv, int *as) {
   char p[128];
-  int dh[10] = { 248, 116, 64, 0, 0, 438, 0, 1, 40, 0 }, da[10] = { 248, 116, 2, 1, 2, 16, 1, 300, 25, 0 };
+  int dh[10] = { 248, 116, 0, 0, 0, 438, 0, 1, 40, 0 }, da[10] = { 248, 116, 2, 1, 2, 16, 1, 300, 25, 0 };
   for (int i = 0; i < 10; i++)
     hv[i] = dh[i], as[i] = da[i];
   int t[10];

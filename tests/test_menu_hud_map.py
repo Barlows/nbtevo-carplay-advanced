@@ -22,9 +22,10 @@ static std::string g_dir, g_prefs;
 #define kChsPrefs_override g_prefs.c_str()
 u32 strLen(const char *s) { return (u32)strlen(s); }
 bool flagGet(const char *p) { int fd = open(p, 0); if (fd < 0) return false; close(fd); return true; }
+void logLine(const char *) {}
 void fileWrite(const char *path, const char *text) { int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666); if (fd < 0) return; long w = write(fd, text, strLen(text)); (void)w; close(fd); }
 const char *const kHudVideoAlt = "248 116 2 1 2 16 1 300 25";
-const char *const kHudVideoDef = "248 116 64 0 0 438 0 1 40";
+const char *const kHudVideoDef = "248 116 0 0 0 438 0 1 40";
 BLOCK
 static void cat(const char *name) { std::string p = g_dir + "/" + name; FILE *f = fopen(p.c_str(), "r"); char b[128] = {0}; if (f) { if (!fgets(b, sizeof b, f)) b[0] = 0; fclose(f); printf("%s=%s\n", name, b); } else printf("%s=-\n", name); }
 int main(int argc, char **argv) {
@@ -65,7 +66,7 @@ class MenuHudMap(unittest.TestCase):
     def test_defaults_with_no_files(self):
         with tempfile.TemporaryDirectory() as d:
             r = self.run_in(d, -1, 0, 0, 0)
-            self.assertEqual(r['levels'], '0 0 2 0')  # normal, 64 colours, 300 dpi, 1x: what the map's first switch-on writes
+            self.assertEqual(r['levels'], '0 2 2 0')  # normal, all colours (2.0.0-beta.8), 300 dpi, 1x: what the map's first switch-on writes
             self.assertEqual(r['hud_video'], '-')
 
     def test_full_hud_2x_with_the_map_off(self):
@@ -154,6 +155,7 @@ typedef unsigned u32;
 static std::string g_dir;
 #define kCfgDir g_dir.c_str()
 u32 strLen(const char *s) { return (u32)strlen(s); }
+void logLine(const char *) {}
 void fileWrite(const char *path, const char *text) { int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666); if (fd < 0) return; long w = write(fd, text, strLen(text)); (void)w; close(fd); }
 int numsRead(const char *path, int *v, int cap) { FILE *f = fopen(path, "r"); if (!f) return -1; int n = 0; while (n < cap && fscanf(f, "%d", &v[n]) == 1) n++; fclose(f); return n; }
 CONSTS
