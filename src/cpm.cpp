@@ -1790,7 +1790,7 @@ bool fullscreenLayout(bool apply) {
     while (b && o && n < cap && (r = read(fd, b + n, cap - n)) > 0)
       n += (u32)r;
     close(fd);
-    pbw::Slot sl;
+    pbw::Slot sl = {};  // zeroed: the log line below prints its counts even when the form was never computed (no memory, oversize)
     pbw::Form form = b && o && n < cap && !mini ? pbw::commonForm(b, n, sl) : pbw::kFsNone;
     pbw::MiniForm miniF = mini && b && n < cap ? pbw::miniForm(b, n) : pbw::kMiniNone;
     if (apply) {  // the dry run for the menu row does not log forms
@@ -2885,8 +2885,10 @@ bool toggle(int i) {
       return true;
     }
     if (on) {
-      if (!fullscreenOn())
-        setOpt(OPT_FS, false);  // the layout form is not one this build can widen: the switch goes back off, as without a build
+      if (!fullscreenOn()) {
+        setOpt(OPT_FS, false);
+        on = false;  // the layout form is not one this build can widen: the switch goes back off, as without a build
+      }
     } else
       fullscreenOff();
     hudPadApply();
@@ -2922,8 +2924,10 @@ bool toggle(int i) {
       return true;
     }  // logs why, the switch goes back to off
     if (on) {
-      if (!fullscreenOn())
-        setOpt(OPT_FS, false);  // the layout form is not one this build can widen: the switch goes back off, as for a MINI pbw 0
+      if (!fullscreenOn()) {
+        setOpt(OPT_FS, false);
+        on = false;  // the layout form is not one this build can widen: the switch goes back off, as for a MINI pbw 0
+      }
     } else
       fullscreenOff();
     iniApply();

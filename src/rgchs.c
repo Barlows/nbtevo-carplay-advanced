@@ -844,11 +844,19 @@ static int rgc_within_show(unsigned idx, unsigned dist) {
   return rgc_w_on;
 }
 static void rgc_within_read(unsigned now) {
-  unsigned a = 0, m;
+  char t[32];
+  unsigned m = 0;
+  int n, k;
   if (rgc_w_ms && now - rgc_w_ms < 5000u)
     return;
   rgc_w_ms = now ? now : 1;
-  m = rgc_switch("hud_show_within", &a, NULL) ? a : 0;
+  n = rgc_cfg_read("hud_show_within", t, sizeof t);  /* parsed as within.h does (first number, at most 6 digits), not rgc_switch */
+  for (k = 0; k < n; k++) {
+    if (t[k] >= '0' && t[k] <= '9')
+      break;
+  }
+  for (int d = 0; k < n && d < 6 && t[k] >= '0' && t[k] <= '9'; k++, d++)
+    m = m * 10 + (unsigned)(t[k] - '0');
   if (m < 50 || m > 5000)
     m = 0;
   if (m != rgc_w_metres) {

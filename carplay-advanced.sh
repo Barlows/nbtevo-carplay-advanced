@@ -1030,7 +1030,7 @@ $(grep -v '^hmi ' "$WORK/build.tab")"
                     plain1703) if [ "$1" = BMW ]; then lf_idx=plain1703; fi ;;
                     lit) if [ "$1" = BMW ]; then lf_idx=lit; fi ;;
                     ref) if [ "$1" = BMW ]; then lf_idx=ref; fi ;;
-                    oversize) if [ "$1" = BMW ]; then lf_idx=none; fi ;;
+                    oversize) if [ "$1" = BMW ]; then lf_idx=oversize; fi ;;
                     none)
                         if [ "$1" != BMW ]; then
                             :
@@ -1102,6 +1102,8 @@ $(grep -v '^hmi ' "$WORK/build.tab")"
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay slot by shape but no side panel (the plugin writes nothing)$lk" >&2
         elif [ "$lf_idx" = ambiguous ]; then
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, CarPlay slots by shape: more than one candidate, nothing is written$lk" >&2
+        elif [ "$lf_idx" = oversize ]; then
+            row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, at or over the plugin's 2 MiB common-layout cap (nothing is written)$lk" >&2
         elif [ "$lf_idx" = none ]; then
             row "$1 layout" "$(wc -c < "$lf" | tr -d ' ') bytes, no CarPlay slot found (CarPlay's place comes from another layout)$lk" >&2
         elif [ "$lf_idx" = namedflag ]; then

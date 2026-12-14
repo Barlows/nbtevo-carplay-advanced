@@ -1,8 +1,8 @@
 #!/bin/sh
 # layout_counts.sh <file.pbw> [...] -- run the plugin's own layout detector (src/pbwpatch.h, pbw::commonForm) on layout
 # files and print, per file, its form, the index scan's candidate counts (selects, slots, panels) and the MINI form
-# (mini=select/fixed/none). No second
-# implementation: the harness is compiled from the plugin's header, so what it reports is what the HMI will do.
+# (mini=select/fixed/none). No second implementation: the harness is compiled from the plugin's header, so what it
+# reports is what the HMI will do.
 #
 # Validate a layout set (e.g. an IDEmu cache) before relying on the detector's exclusivity for it:
 #   tools/layout_counts.sh <cache>/006_017_006/.../ro/common/widget/generated/Spec_State_Merged.pbw \

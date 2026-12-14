@@ -341,7 +341,7 @@ boot.sh (from /bin/start_screen.sh): path-manager links for the layout, carplay.
 - **1803-510-1749I Build 66** (`006_016_002`, `NBTevo_N18032I`; issue #22, FreZZZeR, BMW F30 335d): the installer's scan of the car's
   own HmiMain3D (`084d0d32...`, scan `2d921287...`); the full install with those addresses ran in the car (full screen, tilts,
   touchpad, onInit OK). Every value is the scan's (`tilt_1803i.json`, `kFsCode1803i`): 006_017_006's code with "pressed" in r8.
-- **Full screen from the coding** (1.6.0, `fsCoded`, `fsLayout` 4): without a known build (HUD-only on any generation, or an unknown
+- **Full screen from the coding** (1.6.0, `fsCoded()`): without a known build (HUD-only on any generation, or an unknown
   iDrive 5 build) the plugin asks the HMI whether `CARPLAY_FULLSCREEN` (variant 0x9C71) is coded: `hmiplugin::getVariantServerFast()`
   (libhmidb.so, by dlsym) gives the plugin-cache record, its word at +8 the variant server, used only when its vtable slot 3 is
   `CHmiVariantServer::isVariantSet` (libhmicoding.so's export, read from 1703's libraries), then `isVariantSet(0x9c71)`; anything

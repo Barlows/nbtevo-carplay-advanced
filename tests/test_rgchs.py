@@ -645,6 +645,19 @@ class EndToEnd(unittest.TestCase):
 
     DRAW = r'show_drawing d=1 a=0 polys=(\d+) points=(\d+) texts=3 text0="%s" text1="%s" text2="%s" bar=255'
 
+    def test_show_directions_within_hides_a_far_maneuver(self):
+        # "Show directions" (hud_show_within, the C copy of within.h in rgchs.c): at 200 m nothing is drawn for a maneuver
+        # 450 m away (and no 8 s gap grace keeps a picture); at 150 m the same maneuver is drawn
+        (self.dir / 'hud_show_within').write_text('200\n')  # RGHOOK_CFG is this dir
+        self.start_service()
+        self.start_client()
+        self.msg(0x5202, maneuver(0, 1, 'Main Street', -90, 800))
+        self.msg(0x5201, update(idx=0, metres=450, text='450 m'))
+        time.sleep(6)  # several worker ticks: the gate re-reads the file, the maneuver stays far
+        self.assertNotIn('show_drawing', self.log.read_text() if self.log.exists() else '')
+        self.msg(0x5201, update(idx=0, metres=150, text='150 m'))
+        self.wait_log(lambda t: re.search(self.DRAW % ('Main Street', '150', 'm'), t))
+
     def test_route_on_a_most_family_draws_carplays_pictures(self):
         self.start_service()                                                                # MINI HUD: takes drawings
         self.start_client()

@@ -1,6 +1,7 @@
 // within.h — "Show directions" (switch file hud_show_within, the menu's radio buttons Always / 100 / 200 / 500 / 1000 m): the
-// directions are drawn only when the next maneuver is that close, else the cluster and HUD show nothing. Shared by both senders:
-// hud.h (MOST HUDTerminal, in the HMI or in mm-ipod) and rgkombi.cpp (the Ethernet KOMBI). No dependencies, no static constructors.
+// directions are drawn only when the next maneuver is that close, else the cluster and HUD show nothing. Shared by the senders:
+// hud.h (MOST HUDTerminal, in the HMI or in mm-ipod) and rgkombi.cpp (the Ethernet KOMBI); rgchs.c (the clusterhud sender) carries
+// a C copy of Gate below, kept in step with this file. No dependencies, no static constructors.
 //
 // The iPhone's distance is in metres whatever units it shows. A maneuver is shown from the moment it is within the threshold, and
 // hidden again only when it is more than a quarter of the threshold farther (a U-turn, a reroute), so a distance that wobbles at the
