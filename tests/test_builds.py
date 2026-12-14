@@ -334,6 +334,7 @@ class Build1607(unittest.TestCase):
             self.assertEqual(int(a, 16), 0x8b497c + 4)                        # the getter's mov r0, #1
 
 
+
 @unittest.skipUnless(os.environ.get('CPA_HMI_1903'), 'CPA_HMI_1903: the plain HmiMain3D of ID5_1903-490-1837J Build 41')
 class Build1903(unittest.TestCase):
     """The 1903 entry against its HmiMain3D (issues #9, #10): every word the plugin compares before it writes."""

@@ -155,26 +155,27 @@ class Hud(unittest.TestCase):
 
 
 class Menu(unittest.TestCase):
-    def test_both_menus_have_the_page(self):
+    def test_the_menu_has_the_page(self):
+        # one menu for both installs since 1.6.0 (2.0.0-beta): the page hangs under "Turn arrows" (507), right under its on/off row
         cpm = (ROOT / 'src' / 'cpm.cpp').read_text()
         block = cpm[cpm.index('const Within kWithin[kWithinN] = {'):]
         block = block[:block.index('};')]
         table = [(int(a), int(m), int(v)) for a, m, v in re.findall(r'\{ (\d+), (\d+), (\d+), "\w+", 0 \}', block)]
         self.assertEqual([t[2] for t in table], [0, 100, 200, 500, 1000])
-        for f in ('CarPlayMenu.xml', 'CarPlayMenu-hud.xml'):
-            t = (ROOT / 'plugin' / f).read_text()
-            app = ET.fromstring(t[t.index('<pluginApps'):]).find('pluginApp')
-            main = [c.get('action') for c in app.find("hmiStates/hmiState[@id='20']/components")]
-            self.assertEqual(main.index('154'), main.index('8') + 1, f)  # right under "CarPlay directions in HUD"
-            self.assertEqual(app.find("actions/hmiAction[@id='154']").get('target'), '155', f)
-            radios = app.find("hmiStates/hmiState[@id='155']/components").findall('radiobutton')
-            self.assertEqual([(int(r.get('action')), int(r.get('model'))) for r in radios], [t[:2] for t in table], f)
+        t = (ROOT / 'plugin' / 'CarPlayMenu.xml').read_text()
+        app = ET.fromstring(t[t.index('<pluginApps'):]).find('pluginApp')
+        page = [c.get('action') for c in app.find("hmiStates/hmiState[@id='507']/components")]
+        self.assertEqual(page.index('760'), page.index('8') + 1)  # right under "Turn arrows in cluster and HUD"
+        self.assertEqual(app.find("actions/hmiAction[@id='760']").get('target'), '757')
+        radios = app.find("hmiStates/hmiState[@id='757']/components").findall('radiobutton')
+        self.assertEqual([(int(r.get('action')), int(r.get('model'))) for r in radios], [t[:2] for t in table])
 
     def test_switch_file_name(self):
         # the installer keeps hud_* settings over a turn-by-turn update (1.3.3); within.h's readers use the same name
         self.assertIn('"/var/opt/hmi/data/rw/carplaymenu/hud_show_within"', (ROOT / 'src' / 'cpm.cpp').read_text())
         self.assertIn('"hud_show_within"', (ROOT / 'src' / 'hud.h').read_text())
         self.assertIn('/hud_show_within"', (ROOT / 'src' / 'rgkombi.cpp').read_text())
+        self.assertIn('"hud_show_within"', (ROOT / 'src' / 'rgchs.c').read_text())
 
 
 if __name__ == '__main__':
