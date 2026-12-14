@@ -329,6 +329,32 @@ def cmd_bitmap(car, args):
     print('saved:', save('chs', '%02d-bitmap-%dx%d.txt' % (next_no('chs'), w, h), out + '\n--- clusterhud.log\n' + '\n'.join(log) + '\n'))
 
 
+def cmd_part(car, args):
+    """can the unit draw a part of a picture over what it shows (needs prefs bmp_noclear=1): part [WxH] [rx,ry] [RWxRH] [step s] [map|side]"""
+    w, h = (int(v) for v in (args[0] if args else '248x116').lower().split('x'))
+    rx, ry = (int(v) for v in (args[1] if len(args) > 1 else '94,38').split(','))
+    rw, rh = (int(v) for v in (args[2] if len(args) > 2 else '60x40').lower().split('x'))
+    step = args[3] if len(args) > 3 else '5'
+    area = args[4] if len(args) > 4 else 'map'
+    cmd = ' '.join(['part', str(w), str(h), str(rx), str(ry), str(rw), str(rh), step, area])
+    start = len(car.raw(SHM + '/clusterhud.log').splitlines())
+    out = run_tool(car, cmd, int(step) * 6 + 40)
+    log = car.raw(SHM + '/clusterhud.log').decode('latin1').splitlines()[start:]
+    print('--- clusterhud.log meanwhile (%d lines, last 25):' % len(log))
+    print('\n'.join(log[-25:]))
+    print('saved:', save('chs', '%02d-part.txt' % next_no('chs'), out + '\n--- clusterhud.log\n' + '\n'.join(log) + '\n'))
+
+
+def cmd_alpha(car, args):
+    """the bits of transparency (needs prefs bmp_noclear=1 bmp_layer=1 bmp_keeprgb=1): alpha [WxH] [rx,ry] [hold s] [map|side]"""
+    w, h = (int(v) for v in (args[0] if args else '248x116').lower().split('x'))
+    rx, ry = (int(v) for v in (args[1] if len(args) > 1 else '64,28').split(','))
+    hold = args[2] if len(args) > 2 else '15'
+    area = args[3] if len(args) > 3 else 'map'
+    out = run_tool(car, ' '.join(['alpha', str(w), str(h), str(rx), str(ry), hold, area]), int(hold) + 40)
+    print('saved:', save('chs', '%02d-alpha.txt' % next_no('chs'), out))
+
+
 def cmd_fps(car, args):
     """gauge pictures through clusterhud as fast as it takes them: fps <style> [WxH] [x,y] [count] [frames]"""
     import hud_gauge as G
@@ -624,7 +650,7 @@ def cmd_cpcmd(car, args):
 
 
 CMDS = {'prefs': cmd_prefs, 'snap': cmd_snap, 'tx': cmd_tx, 'term': cmd_term, 'kill9': cmd_kill9, 'log': cmd_log,
-        'mmipod': cmd_mmipod, 'caps': cmd_caps, 'bitmap': cmd_bitmap, 'fps': cmd_fps, 'url': cmd_url, 'offers': cmd_offers, 'ultra': cmd_ultra, 'samples': cmd_samples, 'hudcall': cmd_hudcall, 'fetch': cmd_fetch, 'report': cmd_report,
+        'mmipod': cmd_mmipod, 'caps': cmd_caps, 'bitmap': cmd_bitmap, 'part': cmd_part, 'alpha': cmd_alpha, 'fps': cmd_fps, 'url': cmd_url, 'offers': cmd_offers, 'ultra': cmd_ultra, 'samples': cmd_samples, 'hudcall': cmd_hudcall, 'fetch': cmd_fetch, 'report': cmd_report,
         'cpcmd': cmd_cpcmd, 'bootlog': cmd_bootlog}
 
 

@@ -158,12 +158,21 @@ typedef void *(*prop_fn)(void *, unsigned, void *, void *, int *);
 typedef void *(*info_fn)(void *, void *, void *, int *);
 typedef int (*setup_fn)(void *, void *, void **);
 #include <unistd.h>
+#include <fcntl.h>
 #include <pthread.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 /* a stand-in for the PiP player (libcppip.so): connects to the probe's feed and keeps what comes in feed.bin */
 static int g_feedPort;
+/* descriptors above 2 the player would inherit (not close-on-exec), and how many are open */
+static void countFds(const char *name) {
+  int inh = 0, open_ = 0;
+  for (int i = 3; i < 256; i++) { int f = fcntl(i, F_GETFD); if (f < 0) continue; open_++; if (!(f & FD_CLOEXEC)) inh++; }
+  char p[600]; snprintf(p, sizeof p, "%s/%s", dir, name);
+  FILE *f = fopen(p, "w"); if (f) { fprintf(f, "inheritable %d open %d\n", inh, open_); fclose(f); }
+}
+static void *afterSpawn(void *) { usleep(300000); countFds("fds-after.txt"); return 0; } /* the spawn is over: every descriptor as it was */
 static void *feedReader(void *) {
   int fd = socket(AF_INET, SOCK_STREAM, 0);
   struct sockaddr_in a = {0};
@@ -177,7 +186,7 @@ static void *feedReader(void *) {
   return 0;
 }
 __attribute__((visibility("default"))) int cppip_spawn_test(int port) {
-  g_feedPort = port; pthread_t t; pthread_create(&t, 0, feedReader, 0); pthread_detach(t); return 4242; /* a pid, as spawnle answers */
+  countFds("fds-spawn.txt"); g_feedPort = port; pthread_t t, t2; pthread_create(&t2, 0, afterSpawn, 0); pthread_detach(t2); pthread_create(&t, 0, feedReader, 0); pthread_detach(t); return 4242; /* a pid, as spawnle answers */
 }
 /* the main-screen lock's signals to the player: printed, not sent */
 __attribute__((visibility("default"))) int cppip_signal_test(int pid, int sig) {
@@ -257,6 +266,23 @@ int main(int argc, char **argv) {
     }
     if (mt && !joined) pthread_join(mt, 0);
     fclose(f);
+    if (strstr(opt, "second")) { /* "second": a new SETUP of 111 while the first connection is still open (the iPhone left without closing it) */
+      usleep(400000); /* the first connection has been taken and is being read */
+      void *rq = dnew(0, 0, 0, 0), *sts = anew(0, 0, 0), *s2 = dnew(0, 0, 0, 0);
+      seti(s2, S(0, "type", 0), 111); seti(s2, S(0, "streamConnectionID", 0), 54321); app(sts, s2);
+      set(rq, S(0, "streams", 0), sts);
+      void *rs2 = 0;
+      int r2 = setup(ses, rq, &rs2), x2 = 0;
+      long long p2 = rs2 ? gi(at(get(rs2, S(0, "streams", 0)), 0), S(0, "dataPort", 0), &x2) : 0;
+      printf("second %d port %lld\n", r2, p2); fflush(stdout);
+      if (p2) {
+        int fd2 = socket(AF_INET, SOCK_STREAM, 0);
+        struct sockaddr_in a2 = {0};
+        a2.sin_family = AF_INET; a2.sin_port = htons((unsigned short)p2); a2.sin_addr.s_addr = htonl(0x7f000001);
+        if (!connect(fd2, (void *)&a2, sizeof a2)) { write(fd2, "xxxx", 4); usleep(300000); }
+        close(fd2);
+      }
+    }
     usleep(300000);
     close(fd);
     usleep(300000);
@@ -374,7 +400,7 @@ def run(switch, stream=None, pip=False, opt='', sw=None):
                        env={'DYLD_LIBRARY_PATH' if mac else 'LD_LIBRARY_PATH': str(d), 'PATH': '/usr/bin:/bin'})
     log = (d / 'cppinch.log').read_text() if (d / 'cppinch.log').exists() else ''
     log = re.sub(r'altscreen: \+\d+ ', 'altscreen: ', log)  # the milliseconds since the probe started
-    files = {n: (d / n).read_bytes() for n in ('cluster.h264', 'altscreen.key', 'altscreen.raw', 'feed.bin') if (d / n).exists()}
+    files = {n: (d / n).read_bytes() for n in ('cluster.h264', 'altscreen.key', 'altscreen.raw', 'feed.bin', 'fds-spawn.txt', 'fds-after.txt') if (d / n).exists()}
     tmp.cleanup()
     if stream is not None:
         return r.stdout, r.stdout + r.stderr, log, files
@@ -499,6 +525,12 @@ class AltScreenProbe(unittest.TestCase):
         out, all_, log, files = run('640 480 2 1 2 1\n', raw, pip=True)
         self.assertIn('pip: player connected (feed port', log, log)
         self.assertIn('pip: %d access units fed to the player' % len(pics), log)
+        # the player must not inherit Connectivity's sockets (a copy of the timing socket kept its port bound: EADDRINUSE, 248)
+        spawn = files['fds-spawn.txt'].decode().split()
+        after = files['fds-after.txt'].decode().split()
+        self.assertEqual(spawn[:2], ['inheritable', '0'], spawn)
+        self.assertGreater(int(spawn[3]), 0, spawn)                           # descriptors were open: they were all hidden
+        self.assertGreater(int(after[1]), 0, (spawn, after))                  # and put back as they were, not left hidden
         feed = files['feed.bin']
         units, at = [], 0
         while at + 4 <= len(feed):
@@ -523,6 +555,18 @@ class AltScreenProbe(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             raw, _, sps, pics = T.stream(d, 60, key=key, gop=10)
         return raw, sps, pics
+
+    def test_a_new_setup_ends_the_connection_left_open(self):
+        # the iPhone went away without closing its stream 111 connection (a still map sends nothing, so nothing ends the thread's recv):
+        # the next SETUP of 111 ends that thread first; both connections are then read to their end, one after the other
+        out, all_, log, files = run('640 480 2 1 2 1 0\n', b'\0' * 3000, opt='second')
+        m = re.search(r'^second (-?\d+) port (\d+)', out, re.M)
+        self.assertTrue(m and int(m.group(2)) > 0, all_)
+        self.assertIn('stream 111: a new SETUP while the earlier connection is open: ending the earlier one', log)
+        self.assertNotIn('did not end within', log)
+        self.assertEqual(log.count('stream 111: accept ->'), 2, log)
+        self.assertEqual(log.count('stream 111: recv ->'), 2, log)
+        self.assertLess(log.index('stream 111: recv ->'), log.rindex('stream 111: accept ->'), log)   # the first ended before the second began
 
     def test_main_screen_setup_stops_the_player_and_holds_stream_111(self):
         raw, sps, pics = self._lock_stream()

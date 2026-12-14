@@ -1235,6 +1235,7 @@ struct as_net {
   int (*setsockopt)(int, int, int, const void *, int);
   long (*recv)(int, void *, unsigned long, int);
   long (*send)(int, const void *, unsigned long, int);
+  int (*shutdown)(int, int); /* optional: ends a blocked recv of the take thread (a new SETUP of 111 while the old connection is open) */
 };
 static struct as_net g_net;
 static int as_net_load(void) {
@@ -1255,6 +1256,7 @@ static int as_net_load(void) {
   g_net.getsockname = (int (*)(int, void *, int *))dlsym(h, "getsockname");
   g_net.setsockopt = (int (*)(int, int, int, const void *, int))dlsym(h, "setsockopt");
   g_net.send = (long (*)(int, const void *, unsigned long, int))dlsym(h, "send");
+  g_net.shutdown = (int (*)(int, int))dlsym(h, "shutdown");
   long (*rc)(int, void *, unsigned long, int) = (long (*)(int, void *, unsigned long, int))dlsym(h, "recv");
   if (!g_net.socket || !g_net.bind || !g_net.listen || !g_net.accept || !g_net.getsockname || !g_net.setsockopt || !g_net.send ||
       !rc)
@@ -1263,6 +1265,7 @@ static int as_net_load(void) {
   return 1;
 }
 static volatile int g_as_lfd = -1;
+static volatile int g_as_dfd = -1; /* the data connection the take thread is reading (-1: none) */
 static u8 g_as_key[32];
 static volatile int g_as_key_ok;
 
@@ -1574,6 +1577,46 @@ static void as_plain_feed(struct as_plain *st, const u8 *d, u32 n) {
  * listener, the player started with spawnle (P_NOWAITO, so it is not our child to wait for) and connected within 5 s; its fd or -1.
  * cppip_spawn_test, if the process has it (the Mac tests only), stands in for spawnle. */
 #define AS_PIP_LIB "/fs/sda1/opt/hmi/data/ID5/Plugins/CarPlayMenu/libcppip.so"
+
+/* spawnle gives the child every open descriptor that is not close-on-exec, so the player used to hold a copy of each of
+ * Connectivity's sockets: AirPlay's timing socket (UDP 6020), the event / data / control connections (TCP 5001, 6030, 7000) and the
+ * keep-alive port. When the session ended, Connectivity closed its own and the player's copies kept the ports bound and the
+ * connections open: the next session's timing bind failed (EADDRINUSE, 248: "CarPlay Session create FAILED", mm-ipod stopped) and
+ * the stock SETUP of stream 110 hung for 10 s on the way back from the car's screen (car 2026-12-14: pidin fds of the player listed
+ * 6020, 5020, 5001, 6030 and 7000). The player needs none of them (it connects to the feed itself), so every descriptor above 2
+ * is marked close-on-exec for the length of the spawn and put back as it was. */
+#define AS_FD_HIDE_MAX 256
+typedef int (*as_fcntl_t)(int, int, ...);
+static as_fcntl_t as_fcntl_get(void) {
+  void *h = dlopen("libc.so.3", 2);
+  if (!h)
+    h = dlopen(0, 2);
+  return h ? (as_fcntl_t)dlsym(h, "fcntl") : 0;
+}
+static void as_fds_hide(u8 *was) {
+  memset(was, 0, AS_FD_HIDE_MAX);
+  as_fcntl_t fn = as_fcntl_get();
+  if (!fn)
+    return;
+  for (int fd = 3; fd < AS_FD_HIDE_MAX; fd++) {
+    int f = fn(fd, 1 /* F_GETFD */);
+    if (f >= 0 && !(f & 1) && fn(fd, 2 /* F_SETFD */, f | 1 /* FD_CLOEXEC */) == 0)
+      was[fd] = 1;
+  }
+}
+static void as_fds_restore(const u8 *was) {
+  as_fcntl_t fn = as_fcntl_get();
+  if (!fn)
+    return;
+  for (int fd = 3; fd < AS_FD_HIDE_MAX; fd++) {
+    if (!was[fd])
+      continue;
+    int f = fn(fd, 1);
+    if (f >= 0 && (f & 1))
+      fn(fd, 2, f & ~1);
+  }
+}
+
 static int as_pip_start(void) {
   int lfd = g_net.socket(2, 1, 0);
   if (lfd < 0)
@@ -1597,6 +1640,8 @@ static int as_pip_start(void) {
   snprintf(envPort, sizeof envPort, "CPM_PIP_PORT=%d", port);
   int (*test)(int) = (int (*)(int))dlsym(dlopen(0, 2), "cppip_spawn_test");
   int r = -1;
+  u8 hid[AS_FD_HIDE_MAX];
+  as_fds_hide(hid);
   if (test)
     r = test(port);
   else {
@@ -1606,6 +1651,7 @@ static int as_pip_start(void) {
     if (sp)
       r = sp(3 /* P_NOWAITO */, "/bin/cat", "cat", (char *)0, envp);
   }
+  as_fds_restore(hid);
   g_as_player_pid = r > 0 ? r : 0; /* P_NOWAITO answers the child's pid: the main-screen lock stops it */
   if (r == -1) {
     as_log("pip: the player could not be started");
@@ -1642,6 +1688,7 @@ static void *as_take_thread(void *arg) {
     g_as_lfd = -1;
   if (fd < 0)
     return 0;
+  g_as_dfd = fd;
   g_as_take_running = 1;
   int out = open("/dev/shmem/altscreen.raw", 0x309 /* O_WRONLY|O_CREAT|O_APPEND|O_TRUNC */, 0666);
   static u8 buf[16384];
@@ -1703,6 +1750,7 @@ static void *as_take_thread(void *arg) {
   if (g_as_player_pid > 0 && g_as_quiet) /* never leave it stopped */
     as_signal(g_as_player_pid, AS_SIGCONT);
   g_as_player_pid = 0;
+  g_as_dfd = -1; /* before the close: nobody shuts down a number that may be reused */
   g_as_take_running = 0;
   if (st.au)
     free(st.au);
@@ -1714,6 +1762,18 @@ static int as_take_listen(void) {
   if (!as_net_load()) {
     as_log("stream 111: libsocket functions not found");
     return 0;
+  }
+  /* A new SETUP of stream 111 while the last connection is still open (the iPhone went away without closing it: no data arrives on a
+   * still map, so nothing ends the thread's recv): the old thread shares its buffers (static) and the player's feed with the new one, so
+   * it is ended first, up to 0.5 s. A session's own TEARDOWN closes its connection from the iPhone's side as before. */
+  if (g_as_take_running && g_as_dfd >= 0 && g_net.shutdown) {
+    int dfd = g_as_dfd;
+    as_log("stream 111: a new SETUP while the earlier connection is open: ending the earlier one");
+    g_net.shutdown(dfd, 2 /* SHUT_RDWR */);
+    for (int i = 0; i < 50 && g_as_take_running; i++)
+      usleep(10000);
+    if (g_as_take_running)
+      as_log("stream 111: the earlier connection did not end within 0.5 s");
   }
   int fd = g_net.socket(2 /* AF_INET */, 1 /* SOCK_STREAM */, 0);
   if (fd < 0)

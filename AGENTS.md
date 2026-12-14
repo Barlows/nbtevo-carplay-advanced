@@ -670,7 +670,22 @@ on the next library. Log: `/dev/shmem/cppinch.log` (with `debug_log`: the first 
       `CPM_PIP_PORT`), waits 5 s for it and sends u32 big-endian length + unit; a failed send ends only the feed. Closing the feed ends
       the player's session. The take thread lowers itself to priority 10 (it inherits the SETUP handler's; logged `take thread
       priority`), the player to 9.
-    - **Main-screen lock** (reason-248 drops, 2.0.0-beta.10): in every drop seen (car 2026-12-09 / -11, HUD map on), the stock
+    - **The player inherited Connectivity's sockets** (the cause of the reason-248 drops, found in the car with `pidin -p <player> fds`;
+      2.0.0-beta.13): `spawnle` gives the child every descriptor that is not close-on-exec, so the player held copies of the AirPlay
+      timing socket (UDP 6020), the keep-alive port (5020) and the event / data / control connections (TCP 5001, 6030, 7000). When the
+      car's screen was left, Connectivity closed its own and the copies kept the ports bound and the connections open: the next
+      session's timing bind failed (`Timing connect UDP ... EADDRINUSE`, `CarPlay Session create FAILED`, mm-ipod stopped and started
+      again by the launcher) and the stock SETUP of stream 110 waited 10 s and returned 248. `as_pip_start` now marks every descriptor
+      above 2 close-on-exec for the length of the spawn and puts them back (`as_fds_hide` / `as_fds_restore`);
+      `tests/test_altscreen.py` checks that none is inheritable at the spawn and that they are restored. Unverified in a car until a
+      return from the head unit's menu no longer drops CarPlay. mm-ipod's watcher (`rghook.c`) still inherits mm-ipod's descriptors (it
+      lives as long as mm-ipod does).
+    - **A stream 111 connection left open** (2.0.0-beta.13): the take thread reads its connection with no timeout (a still map sends
+      nothing for minutes: 20 frames in 25 minutes were seen, so a read timeout would end a good stream). If the iPhone went away
+      without closing it, nothing ended the thread, and the next SETUP of 111 started a second one on the same static buffers and the
+      same feed. `as_take_listen` now shuts the open connection down first (`shutdown`, looked up with the other socket calls; at most
+      0.5 s; log `a new SETUP while the earlier connection is open`), then starts the new thread. `test_a_new_setup_ends_the_connection_left_open`.
+    - **Main-screen lock** (reason-248 drops, 2.0.0-beta.10; it did not stop them, the sockets above did): in every drop seen (car 2026-12-09 / -11, HUD map on), the stock
       `AirPlayReceiverSessionSetup` of stream 110 after the screen came back from a car screen stayed inside libconn_carplay.so for
       10.0 s and returned 248, and the iPhone tore the session down 6.5 s in. What it waits for is not known: not in
       `_handleScreenSetup` / `sendVideoSetupMsg` (they only notify) nor in libconn_carplay_video_mmr.so's `ScreenStreamStart` (a
@@ -1324,7 +1339,12 @@ data goes. `struct chs_guidance` goes on every update anyway (the service ranks 
   The client's sources are not copied here; the service is: `build.sh` copies the checkout's `plugin/libclusterhud-svc.so` and
   `plugin/clusterhud.version` into `plugin/` (built there with its `./build.sh`; the build stops if the checkout has no built service, and
   fails when neither the checkout nor `plugin/` has the two). Without the checkout `plugin/` keeps the committed `librghook-chs.so` and the
-  two service files. **clusterhud 0.5.13**: the MINI digital cluster's tones are route white (4), context grey (3), effect green (5) (up to 0.5.12 all
+  two service files. **clusterhud 0.5.14**: the service sends the next picture of a MOST HUD only after the unit has answered the
+  last one (at most 1.5 s; the unit stopped for ~18 s when pictures came faster than it answered them), announces a free picture stream
+  with the client event `CHS_EV_BITMAP_FREE` (an app that waits for it never has a picture replaced in the queue), and clears a
+  finished picture only once the unit has answered every picture sent, then once more 0.7 s later (the unit kept drawing queued
+  pictures over an early clear, so a stopped app left its last frame up). Test preference `most_trace <n>` logs the next n calls and
+  answers of the HUD terminal. **clusterhud 0.5.13**: the MINI digital cluster's tones are route white (4), context grey (3), effect green (5) (up to 0.5.12 all
   three were 5, so every arrow was one green and Fill / Blink showed nothing). **clusterhud 0.5.11**: the 6WB's 32-bit map pictures (C05 0x81) cut to 4096 colours by default (4 bits a
   channel; Map colours offers 1024 and 2048, `prefs/bmp_bits`), 100 ms between calls on every family, no SetVisibility after a buffer
   switch, the distance bar hidden once for a bitmap and sent only when it changes. **clusterhud 0.5.10** (the G30 / Supra map and guidance video, "Show: Guidance in HUD / cluster", "Map in HUD / cluster"):
