@@ -133,6 +133,7 @@
       <hmiAction id="170" target="171"/>
       <raAction id="218"/>
       <raAction id="266"/>
+      <raAction id="757"/>
       <hmiAction id="222" target="223"/>
       <raAction id="124"/>
       <raAction id="125"/>
@@ -246,7 +247,10 @@
       <raBoolModel id="219"/>
       <textIdModel id="220" textId="50"><synonyms/></textIdModel>
       <raBoolModel id="267"/>
+      <raBoolModel id="758"/>
       <textIdModel id="268" textId="61"><synonyms/></textIdModel>
+      <textIdModel id="759" textId="185"><synonyms/></textIdModel>
+      <textIdModel id="763" textId="186"><synonyms/></textIdModel>
       <imageIdModel id="381" imageId="56007"/>
       <textIdModel id="224" textId="51"><synonyms/></textIdModel>
       <raBoolModel id="129"/>
@@ -501,6 +505,7 @@
       <raPreviewModel id="321" modelType="StatePreview" previewState="320"/>
       <raPreviewModel id="323" modelType="StatePreview" previewState="322"/>
       <raPreviewModel id="325" modelType="StatePreview" previewState="324"/>
+      <raPreviewModel id="764" modelType="StatePreview" previewState="761"/>
       <raPreviewModel id="337" modelType="StatePreview" previewState="336"/>
       <raPreviewModel id="339" modelType="StatePreview" previewState="338"/>
       <raPreviewModel id="341" modelType="StatePreview" previewState="340"/>
@@ -590,6 +595,7 @@
           <button action="170" id="185" model="172" previewModel="321" text=""/>
           <checkbox action="218" id="221" model="219" previewModel="323" text="" textModel="220"/>
           <checkbox action="266" id="269" model="267" previewModel="325" text="" textModel="268"/>
+          <checkbox action="757" id="760" model="758" previewModel="764" text="" textModel="759"/>
           <separator id="517"/>
           <button action="222" id="249" model="224" previewModel="337" imageModel="381" text=""/>
         </components>
@@ -828,6 +834,11 @@
       <hmiState id="324" text="Black map background" textModel="487">
         <components>
           <label id="428" model="429" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="761" text="Round map corners" textModel="759">
+        <components>
+          <label id="762" model="763" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
         </components>
       </hmiState>
       <hmiState id="336" text="Tester options" textModel="491">

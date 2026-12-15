@@ -148,5 +148,7 @@
  "181": "Orientação no painel",
  "182": "Orientação no painel. Só Apple Maps e Waze.",
  "183": "1024 cores",
- "184": "2048 cores"
+ "184": "2048 cores",
+ "185": "Cantos do mapa arredondados",
+ "186": "Os quatro cantos do mapa no HUD ou no painel ficam pretos (sem luz), e o mapa fica com bordas arredondadas. Aplica-se na hora."
 }

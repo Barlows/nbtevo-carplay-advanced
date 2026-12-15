@@ -148,5 +148,7 @@
  "181": "Zielführung im Kombi",
  "182": "Zielführung im Kombi. Nur mit Apple Maps und Waze.",
  "183": "1024 Farben",
- "184": "2048 Farben"
+ "184": "2048 Farben",
+ "185": "Abgerundete Kartenecken",
+ "186": "Die vier Ecken der Karte im HUD oder Kombi werden schwarz (kein Licht), die Karte hat so runde Kanten. Gilt sofort."
 }

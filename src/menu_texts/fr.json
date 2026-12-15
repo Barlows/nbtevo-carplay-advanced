@@ -148,5 +148,7 @@
  "181": "Guidage dans le combiné",
  "182": "Guidage dans le combiné. Apple Maps et Waze uniquement.",
  "183": "1024 couleurs",
- "184": "2048 couleurs"
+ "184": "2048 couleurs",
+ "185": "Coins de carte arrondis",
+ "186": "Les quatre coins de la carte sur le HUD ou le combiné passent au noir (sans lumière) : la carte a des bords arrondis. Immédiat."
 }

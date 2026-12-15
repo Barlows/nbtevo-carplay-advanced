@@ -236,6 +236,7 @@ enum {
   OPT_EAG,
   OPT_GUIDED,
   OPT_CLCARD,
+  OPT_ROUND,
   OPT_N
 };
 Option g_options[OPT_N] = {
@@ -274,6 +275,8 @@ Option g_options[OPT_N] = {
   // 2.0.0-beta.9: "Guidance in cluster": native guidance as "Guidance in HUD" (the same URLs and Guidance settings), drawn in the
   // cluster's map area (hud_video's display 1, as "Map in cluster"; on the MINI digital cluster its junction view); hud_map_mode 3
   { "hud_video", 740, 741, "CarPlay guidance in cluster", false },
+  // 2.0.0-beta.14: the map player makes the four corners of a map picture transparent (pipplayer.cpp, hud_map_round); read every 16 pictures
+  { "hud_map_round", 757, 758, "Round map corners", false },
 };
 const unsigned kActRestart = 9;
 bool g_media, g_padTilts;  // test switches media_gestures, touchpad_tilts
@@ -2541,7 +2544,7 @@ void mapAreaFollow() {
 // (setProperty ENABLED, property 1). No new switch for the opt-in itself: hud_video is it, so cars that update keep their state.
 const unsigned kActMapUse = 524;
 const unsigned kMdlMapUse = 525;
-const unsigned kMapGated[] = { 157, 257, 265, 743, 566, 169, 201, 217, 185, 221, 269 };  // components: the three places, size, scale, detail,
+const unsigned kMapGated[] = { 157, 257, 265, 743, 566, 169, 201, 217, 185, 221, 269, 760 };  // components: the three places, size, scale, detail,
                                                                                  // colours, keep map near turns, black background
 int mapMode() {
   char p[128];
@@ -2814,7 +2817,7 @@ bool toggle(int i) {
     logLine(b);
     return true;
   }
-  if (i == OPT_GUIDED) {  // no restart: the map player reads the file every second
+  if (i == OPT_GUIDED || i == OPT_ROUND) {  // no restart: the map player reads the file every second (every 16 pictures for the corners)
     char b[160];
     snprintf(b, sizeof b, "CarPlayMenu: %s -> %s (at once)", g_options[i].label, on ? "ON" : "OFF");
     logLine(b);
@@ -3027,6 +3030,9 @@ bool onClMap(void *, const bmw::Parcel &) {
 bool onCard(void *, const bmw::Parcel &) {
   return toggle(OPT_CARD);
 }
+bool onRound(void *, const bmw::Parcel &) {
+  return toggle(OPT_ROUND);
+}
 bool onBlack(void *, const bmw::Parcel &) {
   return toggle(OPT_BLACK);
 }
@@ -3146,7 +3152,7 @@ void *g_vtbl[2 + kVtblSlots];
 
 bool appOnInit(bmw::PluginApp *self) {
   typedef bool (*Stub)(void *, const bmw::Parcel &);
-  static const Stub stubs[OPT_N] = { onFullscreen, onKnob, onPad, onTap, onTwo, onZoom, onHud, onFill, onBlink, onHudDbg, onHudVideo, onZoomRev, onClMap, onZoomCmd, onCard, onBlack, onCcf, onFps, onEag, onGuided, onClCard };
+  static const Stub stubs[OPT_N] = { onFullscreen, onKnob, onPad, onTap, onTwo, onZoom, onHud, onFill, onBlink, onHudDbg, onHudVideo, onZoomRev, onClMap, onZoomCmd, onCard, onBlack, onCcf, onFps, onEag, onGuided, onClCard, onRound };
   static const Stub sens[3] = { onSensLow, onSensMid, onSensHigh };
   for (int i = 0; i < OPT_N; i++) {
     bmw::ActionDelegate d;

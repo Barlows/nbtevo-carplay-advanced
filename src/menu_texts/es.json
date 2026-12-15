@@ -148,5 +148,7 @@
  "181": "Guiado en el cuadro",
  "182": "Guiado de ruta en el cuadro. Solo Apple Maps y Waze.",
  "183": "1024 colores",
- "184": "2048 colores"
+ "184": "2048 colores",
+ "185": "Esquinas del mapa redondeadas",
+ "186": "Las cuatro esquinas del mapa en el HUD o el cuadro se ponen negras (sin luz) y el mapa queda con bordes redondeados. Se aplica al instante."
 }

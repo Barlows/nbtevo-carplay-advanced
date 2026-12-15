@@ -148,5 +148,7 @@
  "181": "Navigatie in dashboard",
  "182": "Routebegeleiding in het dashboard. Alleen Apple Maps en Waze.",
  "183": "1024 kleuren",
- "184": "2048 kleuren"
+ "184": "2048 kleuren",
+ "185": "Afgeronde kaarthoeken",
+ "186": "De vier hoeken van de kaart op de HUD of het instrumentenpaneel worden zwart (geen licht), zodat de kaart ronde randen heeft. Direct actief."
 }
