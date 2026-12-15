@@ -149,10 +149,12 @@
  "182": "Route guidance in the cluster. Only Apple Maps and Waze.",
  "183": "1024 colours",
  "184": "2048 colours",
- "185": "Show directions",
- "186": "Always",
- "187": "Within 100 m",
- "188": "Within 200 m",
- "189": "Within 500 m",
- "190": "Within 1 km"
+ "185": "Round map corners",
+ "186": "The four corners of the HUD or cluster map go black (no light), so the map has rounded edges. Applies at once.",
+ "187": "Show directions",
+ "188": "Always",
+ "189": "Within 100 m",
+ "190": "Within 200 m",
+ "191": "Within 500 m",
+ "192": "Within 1 km"
 }

@@ -149,10 +149,12 @@
  "182": "Guidage dans le combiné. Apple Maps et Waze uniquement.",
  "183": "1024 couleurs",
  "184": "2048 couleurs",
- "185": "Afficher les virages",
- "186": "Toujours",
- "187": "À moins de 100 m",
- "188": "À moins de 200 m",
- "189": "À moins de 500 m",
- "190": "À moins de 1 km"
+ "185": "Coins de carte arrondis",
+ "186": "Les quatre coins de la carte sur le HUD ou le combiné passent au noir (sans lumière) : la carte a des bords arrondis. Immédiat.",
+ "187": "Afficher les virages",
+ "188": "Toujours",
+ "189": "À moins de 100 m",
+ "190": "À moins de 200 m",
+ "191": "À moins de 500 m",
+ "192": "À moins de 1 km"
 }

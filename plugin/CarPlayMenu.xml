@@ -8,10 +8,10 @@
          HUD type >, iDrive controller >, (separator), Restart CarPlay, Restart to apply
   507   Turn arrows: Turn arrows in cluster and HUD, Show directions >, Arrow style, Fill toward the turn, Blink near the turn,
            Effect colour, Automatic, Grey, Black
-  757     Show directions: Always, Within 100 m, Within 200 m, Within 500 m, Within 1 km
+  765     Show directions: Always, Within 100 m, Within 200 m, Within 500 m, Within 1 km
    81   HUD and cluster map (beta): Use map or turn card, Show, Map in HUD, Map in cluster, Guidance in HUD, Guidance in cluster,
            Guidance settings >, Map settings, Map size >, Map scale >, Map detail >, Map colours >, Keep map near turns, Black map
-           background, (separator), Tester options >
+           background, Round map corners, (separator), Tester options >
   567     Guidance settings: With map, Apple Maps mode, Waze mode
   159     Map size: Normal, Full HUD
   187     Map scale: Small: more map, Medium, Large: easier to read
@@ -57,6 +57,8 @@
          restart.
   324 Black map background: The HUD map and turn card always use night colours. Black gives off no light in a HUD, so only roads and
          arrows glow. Applies after a restart.
+  761 Round map corners: The four corners of the HUD or cluster map go black (no light), so the map has rounded edges. Applies at
+         once.
   336 Tester options: For testing and bug reports. Leave these alone unless someone asks you to change them.
   338 Automatic: Detects the cluster and HUD by itself. Right for most cars.
   340 BMW 6WA cluster: Analogue dials with a colour screen between them (option 6WA).
@@ -134,6 +136,7 @@
       <hmiAction id="170" target="171"/>
       <raAction id="218"/>
       <raAction id="266"/>
+      <raAction id="757"/>
       <hmiAction id="222" target="223"/>
       <raAction id="124"/>
       <raAction id="125"/>
@@ -181,17 +184,17 @@
       <hmiAction id="671" target="672"/>
       <raAction id="604"/>
       <raAction id="8"/>
-      <hmiAction id="760" target="757"/>
+      <hmiAction id="768" target="765"/>
       <raAction id="84"/>
       <raAction id="88"/>
       <raAction id="96"/>
       <raAction id="97"/>
       <raAction id="98"/>
-      <raAction id="763"/>
-      <raAction id="767"/>
       <raAction id="771"/>
       <raAction id="775"/>
       <raAction id="779"/>
+      <raAction id="783"/>
+      <raAction id="787"/>
       <raAction id="620"/>
       <raAction id="624"/>
       <raAction id="628"/>
@@ -254,6 +257,8 @@
       <textIdModel id="220" textId="50"><synonyms/></textIdModel>
       <raBoolModel id="267"/>
       <textIdModel id="268" textId="61"><synonyms/></textIdModel>
+      <raBoolModel id="758"/>
+      <textIdModel id="759" textId="185"><synonyms/></textIdModel>
       <imageIdModel id="381" imageId="56007"/>
       <textIdModel id="224" textId="51"><synonyms/></textIdModel>
       <raBoolModel id="129"/>
@@ -343,7 +348,7 @@
       <textIdModel id="606" textId="152"><synonyms/></textIdModel>
       <raBoolModel id="19"/>
       <textIdModel id="15" textId="5"><synonyms/></textIdModel>
-      <textIdModel id="761" textId="185"><synonyms/></textIdModel>
+      <textIdModel id="769" textId="187"><synonyms/></textIdModel>
       <textIdModel id="533" textId="111"><synonyms/></textIdModel>
       <raBoolModel id="85"/>
       <textIdModel id="86" textId="19"><synonyms/></textIdModel>
@@ -356,17 +361,17 @@
       <textIdModel id="103" textId="23"><synonyms/></textIdModel>
       <raBoolModel id="101"/>
       <textIdModel id="104" textId="24"><synonyms/></textIdModel>
-      <textIdModel id="758" textId="185"><synonyms/></textIdModel>
-      <raBoolModel id="764"/>
-      <textIdModel id="765" textId="186"><synonyms/></textIdModel>
-      <raBoolModel id="768"/>
-      <textIdModel id="769" textId="187"><synonyms/></textIdModel>
+      <textIdModel id="766" textId="187"><synonyms/></textIdModel>
       <raBoolModel id="772"/>
       <textIdModel id="773" textId="188"><synonyms/></textIdModel>
       <raBoolModel id="776"/>
       <textIdModel id="777" textId="189"><synonyms/></textIdModel>
       <raBoolModel id="780"/>
       <textIdModel id="781" textId="190"><synonyms/></textIdModel>
+      <raBoolModel id="784"/>
+      <textIdModel id="785" textId="191"><synonyms/></textIdModel>
+      <raBoolModel id="788"/>
+      <textIdModel id="789" textId="192"><synonyms/></textIdModel>
       <raBoolModel id="621"/>
       <textIdModel id="622" textId="156"><synonyms/></textIdModel>
       <raBoolModel id="625"/>
@@ -436,6 +441,7 @@
       <textIdModel id="427" textId="86"><synonyms/></textIdModel>
       <textIdModel id="487" textId="61"><synonyms/></textIdModel>
       <textIdModel id="429" textId="87"><synonyms/></textIdModel>
+      <textIdModel id="763" textId="186"><synonyms/></textIdModel>
       <textIdModel id="491" textId="51"><synonyms/></textIdModel>
       <textIdModel id="437" textId="91"><synonyms/></textIdModel>
       <textIdModel id="492" textId="27"><synonyms/></textIdModel>
@@ -520,6 +526,7 @@
       <raPreviewModel id="321" modelType="StatePreview" previewState="320"/>
       <raPreviewModel id="323" modelType="StatePreview" previewState="322"/>
       <raPreviewModel id="325" modelType="StatePreview" previewState="324"/>
+      <raPreviewModel id="764" modelType="StatePreview" previewState="761"/>
       <raPreviewModel id="337" modelType="StatePreview" previewState="336"/>
       <raPreviewModel id="339" modelType="StatePreview" previewState="338"/>
       <raPreviewModel id="341" modelType="StatePreview" previewState="340"/>
@@ -609,6 +616,7 @@
           <button action="170" id="185" model="172" previewModel="321" text=""/>
           <checkbox action="218" id="221" model="219" previewModel="323" text="" textModel="220"/>
           <checkbox action="266" id="269" model="267" previewModel="325" text="" textModel="268"/>
+          <checkbox action="757" id="760" model="758" previewModel="764" text="" textModel="759"/>
           <separator id="517"/>
           <button action="222" id="249" model="224" previewModel="337" imageModel="381" text=""/>
         </components>
@@ -697,7 +705,7 @@
       <hmiState id="507" text="Turn arrows" textModel="511">
         <components>
           <checkbox action="8" id="24" model="19" previewModel="275" text="" textModel="15"/>
-          <button action="760" id="759" model="761" text=""/>
+          <button action="768" id="767" model="769" text=""/>
           <label id="532" model="533" text=""><properties><property id="2" value="false"/></properties></label>
           <checkbox action="84" id="87" model="85" previewModel="331" text="" textModel="86"/>
           <checkbox action="88" id="91" model="89" previewModel="335" text="" textModel="90"/>
@@ -707,13 +715,13 @@
           <radiobutton action="98" id="107" model="101" previewModel="545" text="" textModel="104"/>
         </components>
       </hmiState>
-      <hmiState id="757" text="Show directions" textModel="758">
+      <hmiState id="765" text="Show directions" textModel="766">
         <components>
-          <radiobutton action="763" id="762" model="764" text="" textModel="765"/>
-          <radiobutton action="767" id="766" model="768" text="" textModel="769"/>
           <radiobutton action="771" id="770" model="772" text="" textModel="773"/>
           <radiobutton action="775" id="774" model="776" text="" textModel="777"/>
           <radiobutton action="779" id="778" model="780" text="" textModel="781"/>
+          <radiobutton action="783" id="782" model="784" text="" textModel="785"/>
+          <radiobutton action="787" id="786" model="788" text="" textModel="789"/>
         </components>
       </hmiState>
       <hmiState id="612" text="Wait time" textModel="615">
@@ -857,6 +865,11 @@
       <hmiState id="324" text="Black map background" textModel="487">
         <components>
           <label id="428" model="429" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="761" text="Round map corners" textModel="759">
+        <components>
+          <label id="762" model="763" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
         </components>
       </hmiState>
       <hmiState id="336" text="Tester options" textModel="491">

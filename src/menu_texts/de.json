@@ -149,10 +149,12 @@
  "182": "Zielführung im Kombi. Nur mit Apple Maps und Waze.",
  "183": "1024 Farben",
  "184": "2048 Farben",
- "185": "Richtungen anzeigen",
- "186": "Immer",
- "187": "Innerhalb von 100 m",
- "188": "Innerhalb von 200 m",
- "189": "Innerhalb von 500 m",
- "190": "Innerhalb von 1 km"
+ "185": "Abgerundete Kartenecken",
+ "186": "Die vier Ecken der Karte im HUD oder Kombi werden schwarz (kein Licht), die Karte hat so runde Kanten. Gilt sofort.",
+ "187": "Richtungen anzeigen",
+ "188": "Immer",
+ "189": "Innerhalb von 100 m",
+ "190": "Innerhalb von 200 m",
+ "191": "Innerhalb von 500 m",
+ "192": "Innerhalb von 1 km"
 }

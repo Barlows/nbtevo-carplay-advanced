@@ -173,6 +173,28 @@ template <class A> struct Test {
       logLine("test: chs_open failed");
       return false;
     }
+    // A G-series High cluster's picture-in-picture sink serves one display at a time (the HMI's cluster / HUD switch, the display
+    // sink's selection): when the asked display has no map area available and the other one has a video sink that is, the test
+    // runs on that one, so Sample video tests both by switching the car's setting between two runs. Up to 3 s for the service
+    // to know (the sink's first event).
+    for (int i = 0; i < 60; i++) {
+      struct chs_caps caps;
+      memset(&caps, 0, sizeof caps);
+      idle();
+      if (chs_caps(c, &caps) == CHS_OK && display < CHS_DISPLAYS) {
+        unsigned char other = display == CHS_DISPLAY_CLUSTER ? CHS_DISPLAY_HUD : CHS_DISPLAY_CLUSTER;
+        const struct chs_area_caps &mine = caps.display[display].area[CHS_AREA_MAP];
+        const struct chs_area_caps &his = caps.display[other].area[CHS_AREA_MAP];
+        if (mine.available)
+          break;
+        if ((his.installed & CHS_KIND_VIDEO) && his.available) {
+          chsLog("test: the video sink is on the other display: ", other == CHS_DISPLAY_CLUSTER ? 1 : 0, " (1 cluster, 0 HUD)");
+          display = other;
+          break;
+        }
+      }
+      api->sleep_ms(50);
+    }
     int r = chs_claim(c, display, CHS_AREA_MAP, CHS_KIND_BITMAP, 0);
     chsLog("test: claim of the map area: ", r, display == CHS_DISPLAY_CLUSTER ? " (cluster)" : " (HUD)");
     if (r && r != CHS_E_PENDING)

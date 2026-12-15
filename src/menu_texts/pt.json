@@ -149,10 +149,12 @@
  "182": "Orientação no painel. Só Apple Maps e Waze.",
  "183": "1024 cores",
  "184": "2048 cores",
- "185": "Mostrar indicações",
- "186": "Sempre",
- "187": "A até 100 m",
- "188": "A até 200 m",
- "189": "A até 500 m",
- "190": "A até 1 km"
+ "185": "Cantos do mapa arredondados",
+ "186": "Os quatro cantos do mapa no HUD ou no painel ficam pretos (sem luz), e o mapa fica com bordas arredondadas. Aplica-se na hora.",
+ "187": "Mostrar indicações",
+ "188": "Sempre",
+ "189": "A até 100 m",
+ "190": "A até 200 m",
+ "191": "A até 500 m",
+ "192": "A até 1 km"
 }

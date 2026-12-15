@@ -149,10 +149,12 @@
  "182": "Guiado de ruta en el cuadro. Solo Apple Maps y Waze.",
  "183": "1024 colores",
  "184": "2048 colores",
- "185": "Mostrar indicaciones",
- "186": "Siempre",
- "187": "A menos de 100 m",
- "188": "A menos de 200 m",
- "189": "A menos de 500 m",
- "190": "A menos de 1 km"
+ "185": "Esquinas del mapa redondeadas",
+ "186": "Las cuatro esquinas del mapa en el HUD o el cuadro se ponen negras (sin luz) y el mapa queda con bordes redondeados. Se aplica al instante.",
+ "187": "Mostrar indicaciones",
+ "188": "Siempre",
+ "189": "A menos de 100 m",
+ "190": "A menos de 200 m",
+ "191": "A menos de 500 m",
+ "192": "A menos de 1 km"
 }

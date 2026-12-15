@@ -149,10 +149,12 @@
  "182": "Routebegeleiding in het dashboard. Alleen Apple Maps en Waze.",
  "183": "1024 kleuren",
  "184": "2048 kleuren",
- "185": "Toon navigatie",
- "186": "Altijd",
- "187": "Binnen 100 m",
- "188": "Binnen 200 m",
- "189": "Binnen 500 m",
- "190": "Binnen 1 km"
+ "185": "Afgeronde kaarthoeken",
+ "186": "De vier hoeken van de kaart op de HUD of het instrumentenpaneel worden zwart (geen licht), zodat de kaart ronde randen heeft. Direct actief.",
+ "187": "Toon navigatie",
+ "188": "Altijd",
+ "189": "Binnen 100 m",
+ "190": "Binnen 200 m",
+ "191": "Binnen 500 m",
+ "192": "Binnen 1 km"
 }

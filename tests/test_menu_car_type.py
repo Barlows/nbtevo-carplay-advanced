@@ -100,17 +100,17 @@ class MenuCarType(unittest.TestCase):
         for f in ('CarPlayMenu.xml',):  # one menu for both installs since 1.6.0
             app = app_of(ROOT / 'plugin' / f)
             # 2026-12-11: page "Turn arrows" (507), opened from the root's "Turn arrows >" (action 510): the on/off row (8), the
-            # "Show directions >" button (760, page 757), the header "Arrow style" with Fill and Blink, the header "Effect colour"
+            # "Show directions >" button (768, page 765), the header "Arrow style" with Fill and Blink, the header "Effect colour"
             # with its radio buttons Automatic / Grey / Black (no page of their own since 2026-12-11); cpm.cpp's arrowGate greys
             # the button, Fill, Blink and the three colours while 8 is off
             rows = [(c.tag, c.get('action')) for c in app.find("hmiStates/hmiState[@id='507']/components")]
-            self.assertEqual(rows, [('checkbox', '8'), ('button', '760'), ('label', None), ('checkbox', '84'), ('checkbox', '88'),
+            self.assertEqual(rows, [('checkbox', '8'), ('button', '768'), ('label', None), ('checkbox', '84'), ('checkbox', '88'),
                                     ('label', None), ('radiobutton', '96'), ('radiobutton', '97'), ('radiobutton', '98')], f)
             self.assertIsNone(app.find("hmiStates/hmiState[@id='93']"), f)
             self.assertIn('510', [c.get('action') for c in app.find("hmiStates/hmiState[@id='20']/components")], f)
             cpp = (ROOT / 'src' / 'cpm.cpp').read_text()
             gated = re.search(r'kArrowGated\[\] = \{([^}]*)\}', cpp).group(1).replace(' ', '').split(',')
-            ids = [c.get('id') for c in app.find("hmiStates/hmiState[@id='507']/components") if c.get('action') in ('760', '84', '88', '96', '97', '98')]
+            ids = [c.get('id') for c in app.find("hmiStates/hmiState[@id='507']/components") if c.get('action') in ('768', '84', '88', '96', '97', '98')]
             self.assertEqual(gated, ids, f)
             # 2026-12-10: HUD debug log moved to Tester options
             tester = [c.get('action') for c in app.find("hmiStates/hmiState[@id='223']/components")]

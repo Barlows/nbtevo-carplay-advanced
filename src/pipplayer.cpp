@@ -329,6 +329,7 @@ bool chsGuiding() {
   }
   return false;
 }
+static unsigned char g_roundBuf[800 * 480 * 4];  // the rounded copy of a map picture (hud_map_round)
 int chsPicture(const unsigned char *bgra, unsigned w, unsigned h, int x, int y) {
   if (!g_chs) {
     g_chs = chs_open("carplay-video", CHS_ABI);
@@ -438,12 +439,34 @@ int chsPicture(const unsigned char *bgra, unsigned w, unsigned h, int x, int y) 
       chsLog("hud video: the cluster's family not known yet (source ", fam, "): the map area asked again in 1 s");
     }
   }
+  const unsigned char *pix = bgra;
+  static unsigned roundN;
+  static bool roundOn;
+  if ((roundN++ & 15) == 0)
+    roundOn = switchOn("hud_map_round");
+  if (roundOn && w >= 16 && h >= 16 && w * h * 4 <= sizeof g_roundBuf) {
+    // "Round map corners": the four corners go transparent (a HUD shows black as no light). A copy: the decoder's picture is its
+    // reference for the next one, so it is never written to. Radius a fifth of the shorter side; pixel centres outside the circle.
+    memcpy(g_roundBuf, bgra, w * h * 4);
+    unsigned r = (w < h ? w : h) / 5;
+    for (unsigned j = 0; j < r; j++)
+      for (unsigned i = 0; i < r; i++) {
+        long dx = 2 * (long)(r - i) - 1, dy = 2 * (long)(r - j) - 1;
+        if (dx * dx + dy * dy <= 4 * (long)r * (long)r)
+          continue;
+        memset(g_roundBuf + (j * w + i) * 4, 0, 4);
+        memset(g_roundBuf + (j * w + (w - 1 - i)) * 4, 0, 4);
+        memset(g_roundBuf + ((h - 1 - j) * w + i) * 4, 0, 4);
+        memset(g_roundBuf + ((h - 1 - j) * w + (w - 1 - i)) * 4, 0, 4);
+      }
+    pix = g_roundBuf;
+  }
   struct chs_bitmap b;
   memset(&b, 0, sizeof b);
   b.x = (short)x, b.y = (short)y, b.w = (unsigned short)w, b.h = (unsigned short)h;
   b.format = CHS_PIX_ARGB8888;  // BGRA bytes = little-endian 0xAARRGGBB words
   b.flags = g_chsExt ? CHS_BMP_EXTENDED : 0;
-  b.pixels = bgra;
+  b.pixels = pix;
   int r = chs_bitmap(g_chs, g_chsDisplay, CHS_AREA_MAP, &b);
   g_chsW = w;
   g_chsH = h;

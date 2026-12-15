@@ -149,10 +149,12 @@
  "182": "Guida nel quadro strumenti. Solo Apple Maps e Waze.",
  "183": "1024 colori",
  "184": "2048 colori",
- "185": "Mostra indicazioni",
- "186": "Sempre",
- "187": "Entro 100 m",
- "188": "Entro 200 m",
- "189": "Entro 500 m",
- "190": "Entro 1 km"
+ "185": "Angoli mappa arrotondati",
+ "186": "I quattro angoli della mappa su HUD o quadro diventano neri (senza luce), così la mappa ha i bordi arrotondati. Subito.",
+ "187": "Mostra indicazioni",
+ "188": "Sempre",
+ "189": "Entro 100 m",
+ "190": "Entro 200 m",
+ "191": "Entro 500 m",
+ "192": "Entro 1 km"
 }
