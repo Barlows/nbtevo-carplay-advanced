@@ -221,6 +221,46 @@ bool g_chsProbed, g_chsTest, g_chsHold;
 unsigned long long g_chsTestNext, g_chsGuideNext;
 unsigned long long g_chsProbeNext;
 unsigned g_chsAskW, g_chsAskH, g_chsGuessLogged;  // the box hud_video asked for (the picture's size before any fit)
+// "Full HUD" (an extended claim on the HUD): clusterhud's extended box, once the family is known. A picture is placed inside it (hud_video's
+// x / y moved in as little as needed) and, until the menu has asked the iPhone for its shape, cropped in its middle to it (g_chsCover).
+// On the 6WB it is the HUD picture cells' 250 x 116 at (-66,-27), 0x2C in its bottom right corner (clusterhud 0.5.16, issue #89): the
+// F54's numbers (408 x 119 at x -158) put the map 92 columns left of that box and lost its right and bottom parts at 0x2C's edge.
+int g_chsBoxX, g_chsBoxY;
+unsigned g_chsBoxW, g_chsBoxH;
+bool g_chsCover;
+// the HUD's extended box kept on the disk (carplaymenu/hud_area "w h x y"): the menu's "Full HUD" asks the iPhone for it and draws it
+// there from the next start on (cpm.cpp mapBox, mapAreaFollow), as map_area does for the cluster
+void hudAreaKeep(unsigned w, unsigned h, int x, int y) {
+  char b[64], n[16], old[64];
+  unsigned k = 0;
+  const long vals[4] = { (long)w, (long)h, (long)x, (long)y };
+  for (int i = 0; i < 4; i++) {
+    if (vals[i] < 0)
+      b[k++] = '-';
+    pip::fmtU(n, "", (unsigned long)(vals[i] < 0 ? -vals[i] : vals[i]));
+    for (const char *s = n; *s; s++)
+      b[k++] = *s;
+    b[k++] = i < 3 ? ' ' : '\n';
+  }
+  b[k] = 0;
+  const char *path = "/var/opt/hmi/data/rw/carplaymenu/hud_area";
+  int fd = open(path, 0);
+  if (fd >= 0) {
+    long r = read(fd, old, sizeof old - 1);
+    close(fd);
+    bool same = r == (long)k;
+    for (unsigned i = 0; same && i < k; i++)
+      same = old[i] == b[i];
+    if (same)
+      return;
+  }
+  fd = open(path, 0x301 /* O_WRONLY | O_CREAT | O_TRUNC */, 0666);
+  if (fd < 0)
+    return;
+  write(fd, b, k);
+  close(fd);
+  logLine("hud video: the HUD's whole box saved to hud_area: \"Full HUD\" uses it after the next restart");
+}
 void chsAppend(char *m, unsigned &k, unsigned cap, const char *s) {
   for (; *s && k + 1 < cap; s++)
     m[k++] = *s;
@@ -424,6 +464,19 @@ int chsPicture(const unsigned char *bgra, unsigned w, unsigned h, int x, int y) 
           chsLog("hud video: the cluster's map box, width ", (int)(fw & ~3u), "");
           chsLog("  height ", (int)fh, "");
         }
+      } else if (bw && bh && g_chsExt && bi.extended.w && bi.extended.h) {
+        // Full HUD: the whole box. A picture larger than it keeps the box's shape, cropped in its middle (the iPhone is asked for the
+        // box itself from the next start: hud_area), never fitted whole into a strip of it
+        g_chsBoxX = bi.extended.x, g_chsBoxY = bi.extended.y, g_chsBoxW = bw, g_chsBoxH = bh;
+        hudAreaKeep(bw, bh, bi.extended.x, bi.extended.y);
+        chsLog("hud video: the HUD's whole box from x ", bi.extended.x, "");
+        chsLog("  y ", bi.extended.y, "");
+        if (g_chsAskW > bw || g_chsAskH > bh) {
+          fw = g_chsAskW < bw ? g_chsAskW : bw, fh = g_chsAskH < bh ? g_chsAskH : bh;
+          g_chsCover = true;
+          chsLog("hud video: the picture is larger than the HUD's whole box, its middle taken, width ", (int)(fw & ~3u), "");
+          chsLog("  height ", (int)fh, "");
+        }
       } else if (bw && bh && (g_chsAskW > bw || g_chsAskH > bh)) {
         fw = bw, fh = pip::hvDiv(g_chsAskH * bw, g_chsAskW);  // fit by width, else by height
         if (fh > bh)
@@ -460,6 +513,17 @@ int chsPicture(const unsigned char *bgra, unsigned w, unsigned h, int x, int y) 
         memset(g_roundBuf + ((h - 1 - j) * w + (w - 1 - i)) * 4, 0, 4);
       }
     pix = g_roundBuf;
+  }
+  if (g_chsExt && g_chsBoxW && g_chsBoxH) {  // inside the HUD's whole box, hud_video's place moved in as little as needed
+    int x1 = g_chsBoxX + (int)g_chsBoxW - (int)w, y1 = g_chsBoxY + (int)g_chsBoxH - (int)h;
+    if (x > x1)
+      x = x1;
+    if (x < g_chsBoxX)
+      x = g_chsBoxX;
+    if (y > y1)
+      y = y1;
+    if (y < g_chsBoxY)
+      y = g_chsBoxY;
   }
   struct chs_bitmap b;
   memset(&b, 0, sizeof b);
@@ -661,7 +725,7 @@ __attribute__((constructor)) void cpPip() {
       while (g_hud.step()) {
 #ifdef CPPIP_CHS
         if (g_chsFitW) {
-          if (!g_hud.shrink(g_chsFitW, g_chsFitH, g_hud.cover))
+          if (!g_hud.shrink(g_chsFitW, g_chsFitH, g_hud.cover || g_chsCover))
             logLine("hud video: could not shrink the picture to the map area");
           g_chsFitW = g_chsFitH = 0;
         }

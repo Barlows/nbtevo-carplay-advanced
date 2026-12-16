@@ -108,7 +108,6 @@ E2E_HARNESS = r'''
 #include "rghook.c"
 #undef read
 #undef write
-int spawnle(int m, const char *p, const char *a, ...) { (void)m; (void)p; (void)a; return -1; }   /* QNX only: the watcher (RGHOOK_NO_WATCH is set in the tests) */
 extern int open(const char *, int, ...); extern int close(int); extern long write(int, const void *, unsigned long);
 extern long read(int, void *, unsigned long); extern int unlink(const char *);
 extern long strtol(const char *, char **, int); extern char *fgets(char *, int, void *);
@@ -130,6 +129,7 @@ extern int fflush(void *); extern int printf(const char *, ...); extern void exi
 #define HOST_WCT 0x241
 #endif
 static int mac_open(const char *p, int f, ...) { return f ? open(p, HOST_WCT, 0644) : open(p, 0); }
+int spawnle(int m, const char *p, const char *a, ...) { return -1; }  /* the left-over watcher: test_rghook_session.py */
 static long mac_write(int fd, const void *b, size_t n) { return write(fd, b, n); }
 static long mac_read(int fd, void *b, size_t n) { return read(fd, b, n); }
 static int hexv(char c) { return c >= '0' && c <= '9' ? c - '0' : c - 'a' + 10; }

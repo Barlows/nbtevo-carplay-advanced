@@ -40,6 +40,12 @@ int main(int argc, char **argv) {          // message id (hex) and its parameter
     for (; h[0] && h[1] && n < sizeof b; h += 2) b[n++] = (u8)(hexv(h[0]) << 4 | hexv(h[1]));
     on_rg((u32)strtol(argv[i], 0, 16), b, n);
   }
+  struct rg_view v;                        // what the senders in mm-ipod get (rg_view_get): its lanes, as the file has them
+  if (rg_view_get(&v)) {
+    printf("view %u %u", v.lane_index, v.nl);
+    for (unsigned q = 0; q < v.nl; q++) printf(" %u/%d", v.lanes[q].status, v.lanes[q].hl);
+    printf("\n");
+  }
   return 0;
 }
 '''
@@ -71,6 +77,16 @@ def maneuver(idx, road, mtype=2):
     return tlv(0, struct.pack('>H', 0x0F0E)) + tlv(1, struct.pack('>H', idx)) + tlv(3, bytes([mtype])) + tlv(4, road.encode() + b'\0')
 
 
+def tick(cur, dist, lane_idx=None, showing=None, state=1):
+    """a RouteGuidanceUpdate as a navigation app sends it about once a second: route state, distance (metres), current maneuver"""
+    m = tlv(0, struct.pack('>H', 0x0F0E)) + tlv(1, bytes([state])) + tlv(10, struct.pack('>I', dist)) + tlv(13, struct.pack('>H', cur))
+    if lane_idx is not None:
+        m += tlv(16, struct.pack('>H', lane_idx))
+    if showing is not None:
+        m += tlv(18, bytes([showing]))
+    return 0x5201, m
+
+
 def current(*idx):
     """a RouteGuidanceUpdate with the current maneuver list (the first is the current one)"""
     return tlv(0, struct.pack('>H', 0x0F0E)) + tlv(1, b'\x01') + tlv(13, b''.join(struct.pack('>H', i) for i in idx))
@@ -91,15 +107,24 @@ class RgHookLanes(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def run_msgs(self, *msgs):
+    def run_msgs(self, *msgs, switches=(), view=False):
         pps = Path(self.tmp.name) / 'routeguidance'
         if pps.exists():
             pps.unlink()
+        cfg = Path(self.tmp.name) / 'cfg'
+        shutil.rmtree(cfg, ignore_errors=True)
+        cfg.mkdir()
+        for name in switches:
+            (cfg / name).write_text('1')
         args = [str(self.exe)]
         for mid, payload in msgs:
             args += ['%x' % mid, payload.hex()]
-        subprocess.run(args, check=True, env=dict(os.environ, RGHOOK_PPS=str(pps), RGHOOK_NO_WATCH='1'))
-        return dict(l.split(':', 2)[0::2] for l in pps.read_text().splitlines() if l.count(':') >= 2)
+        r = subprocess.run(args, check=True, capture_output=True, text=True,
+                           env=dict(os.environ, RGHOOK_PPS=str(pps), RGHOOK_NO_WATCH='1', RGHOOK_CFG=str(cfg)))
+        out = dict(l.split(':', 2)[0::2] for l in pps.read_text().splitlines() if l.count(':') >= 2)
+        if view:
+            out['view'] = ' '.join(l for l in r.stdout.splitlines() if l.startswith('view ')).removeprefix('view ')
+        return out
 
     def test_lanes_published_left_to_right(self):
         out = self.run_msgs((0x5204, lanes_msg(4, lane(2, 2, [0, 90], 90), lane(0, 0, [-90]), lane(1, 1, [0]))),
@@ -151,6 +176,65 @@ class RgHookLanes(unittest.TestCase):
         out = self.run_msgs((0x5201, current(0, 1)), *mans, (0x5201, current(100, 101)), (0x5202, maneuver(130, 'Late Road')),
                             (0x5201, current(130, 131)))
         self.assertEqual(out['maneuver_road'], 'Late Road')
+
+    # Issue #44 (Naver Map on a G30; Yandex Navigator the same): the lane row comes with the first update for a turn only, and the
+    # next updates (the distance, about once a second) take it away. The row stays with its maneuver until that changes, the distance
+    # grows, the route ends or the iPhone shows another row. ROW: lane set 5 as the app sends it once.
+    ROW = (0x5204, lanes_msg(5, lane(0, 0, [-90]), lane(1, 2, [0], 0), lane(2, 2, [0, 90], 0)))
+    SHOWN = '0/1000/-90;2/0/0;2/0/0,90'
+
+    def test_lanes_kept_when_the_app_takes_them_away(self):
+        first = (self.ROW, tick(0, 800, 5, 1))
+        for name, later in (('LaneGuidanceShowing 0', [tick(0, 780, 5, 0), tick(0, 760, 5, 0)]),
+                            ('the set sent again without lanes', [(0x5204, lanes_msg(5)), tick(0, 780, 5, 1), tick(0, 760)]),
+                            ('an index with no set', [tick(0, 780, 6, 1), tick(0, 760, 6, 1)]),
+                            ('the distance alone', [tick(0, 780), tick(0, 760)])):
+            with self.subTest(name):
+                out = self.run_msgs(*first, *later, view=True)
+                self.assertEqual(out['lanes'], self.SHOWN)
+                self.assertEqual(out['view'], '5 3 0/1000 2/0 2/0')          # the KOMBI and clusterhud senders get the same row
+                if name != 'the distance alone':                               # (fields left out keep their values: nothing taken away)
+                    self.assertEqual(out['lanes_kept'], '5')
+        out = self.run_msgs(*first, tick(0, 780, 5, 0), *[tick(0, d) for d in range(760, 0, -40)], tick(0, 0, 5, 0))
+        self.assertEqual(out['lanes'], self.SHOWN)                             # all the way to the turn
+        self.assertEqual(self.run_msgs(*first, tick(0, 780, 5, 0), tick(0, 810, 5, 0))['lanes'], self.SHOWN)  # a GPS jump back
+
+    def test_kept_lanes_end(self):
+        first = (self.ROW, tick(0, 800, 5, 1), tick(0, 700, 5, 0))
+        cases = (('the next maneuver', [tick(1, 650, 5, 0)]),
+                 ('the distance grew (passed, turned away)', [tick(0, 500, 5, 0), tick(0, 560, 5, 0)]),
+                 ('no route', [tick(0, 690, 5, 0, state=0)]),
+                 ('arrived', [tick(0, 0, 5, 0, state=2)]))
+        for name, later in cases:
+            with self.subTest(name):
+                out = self.run_msgs(*first, *later, view=True)
+                self.assertNotIn('lanes', out)
+                self.assertNotIn('lanes_kept', out)
+                self.assertEqual(out.get('view', '5 0').split()[1], '0')
+        # Loading / Locating in between keep them (the maneuver is the same)
+        self.assertEqual(self.run_msgs(*first, tick(0, 690, 5, 0, state=3), tick(0, 650, 5, 0))['lanes'], self.SHOWN)
+
+    def test_a_new_row_replaces_the_kept_one(self):
+        other = (0x5204, lanes_msg(7, lane(0, 1, [0]), lane(1, 0, [45])))
+        out = self.run_msgs(self.ROW, other, tick(0, 800, 5, 1), tick(0, 700, 5, 0), tick(0, 600, 7, 1))
+        self.assertEqual(out['lanes'], '1/1000/0;0/1000/45')
+        self.assertNotIn('lanes_kept', out)
+        out = self.run_msgs(self.ROW, other, tick(0, 800, 5, 1), tick(0, 700, 7, 1), tick(0, 600, 7, 0))   # and is kept in turn
+        self.assertEqual((out['lanes'], out['lanes_kept']), ('1/1000/0;0/1000/45', '7'))
+        out = self.run_msgs(self.ROW, tick(0, 800, 5, 1), tick(0, 700, 5, 0), tick(1, 600), (0x5204, lanes_msg(8, lane(0, 2, [0]))),
+                            tick(1, 500, 8, 1), tick(1, 450, 8, 0))             # the next maneuver's own row, kept for it
+        self.assertEqual((out['lanes'], out['lanes_kept']), ('2/1000/0', '8'))
+
+    def test_lanes_taken_away_far_before_the_maneuver_go(self):
+        # Apple Maps can show the lanes of a junction on the way during a long maneuver and take them away after it
+        out = self.run_msgs(self.ROW, tick(0, 9000, 5, 1), tick(0, 8500, 5, 0), tick(0, 3000, 5, 0))
+        self.assertNotIn('lanes', out)
+        self.assertEqual(self.run_msgs(self.ROW, tick(0, 3000, 5, 1), tick(0, 2950, 5, 0))['lanes'], self.SHOWN)
+
+    def test_no_lane_hold_switch(self):
+        msgs = (self.ROW, tick(0, 800, 5, 1), tick(0, 780, 5, 0))
+        self.assertNotIn('lanes', self.run_msgs(*msgs, switches=['no_lane_hold']))
+        self.assertEqual(self.run_msgs(*msgs[:2], switches=['no_lane_hold'])['lanes'], self.SHOWN)
 
 
 if __name__ == '__main__':

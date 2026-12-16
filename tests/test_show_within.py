@@ -165,9 +165,9 @@ class Menu(unittest.TestCase):
         t = (ROOT / 'plugin' / 'CarPlayMenu.xml').read_text()
         app = ET.fromstring(t[t.index('<pluginApps'):]).find('pluginApp')
         page = [c.get('action') for c in app.find("hmiStates/hmiState[@id='507']/components")]
-        self.assertEqual(page.index('768'), page.index('8') + 1)  # right under "Turn arrows in cluster and HUD"
-        self.assertEqual(app.find("actions/hmiAction[@id='768']").get('target'), '765')
-        radios = app.find("hmiStates/hmiState[@id='765']/components").findall('radiobutton')
+        self.assertEqual(page.index('9001'), page.index('8') + 1)  # right under "Turn arrows in cluster and HUD"
+        self.assertEqual(app.find("actions/hmiAction[@id='9001']").get('target'), '9010')
+        radios = app.find("hmiStates/hmiState[@id='9010']/components").findall('radiobutton')
         self.assertEqual([(int(r.get('action')), int(r.get('model'))) for r in radios], [t[:2] for t in table])
 
     def test_switch_file_name(self):
