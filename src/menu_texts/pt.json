@@ -60,7 +60,7 @@
  "50": "Manter mapa nas manobras",
  "51": "Opções de teste",
  "52": "Tipo MOST",
- "53": "Tipo 0 (comando)",
+ "53": "Tipo 0 (só chamadas curtas)",
  "54": "Tipo 2 (MOST High)",
  "55": "Todas as chamadas no MOST High",
  "56": "Log clusterhud detalhado",
@@ -102,7 +102,7 @@
  "97": "Painel e HUD MINI.",
  "98": "O mapa fica na área de orientação, onde a BMW desenha as setas.",
  "99": "O mapa ocupa todo o HUD. Só com software antigo do painel.",
- "100": "Como as imagens chegam ao painel pelo barramento MOST. Deixe em Automático, salvo pedido.",
+ "100": "Como as chamadas chegam ao painel pelo barramento MOST. Imagens nunca vão como tipo 0: só as chamadas curtas. Deixe em Automático, salvo pedido.",
  "101": "Envia também as chamadas pequenas no MOST High (normalmente vão como tipo 0).",
  "102": "Grava as mensagens do HUD no log, para relatórios de erros.",
  "103": "Acrescenta detalhes ao log do serviço clusterhud, para relatórios de erros.",
@@ -152,5 +152,7 @@
  "185": "Cantos do mapa arredondados",
  "186": "Os quatro cantos do mapa no HUD ou no painel ficam pretos (sem luz), e o mapa fica com bordas arredondadas. Aplica-se na hora.",
  "187": "Descodificar vídeo em hardware",
- "188": "Descodifica o vídeo do mapa do iPhone com o hardware de vídeo da unidade (como o NBT-AAD), não por software: menos carga. Se falhar, o software assume. Após reiniciar."
+ "188": "Descodifica o vídeo do mapa do iPhone com o hardware de vídeo da unidade (como o NBT-AAD), não por software: menos carga. Se falhar, o software assume. Após reiniciar.",
+ "189": "HUD 6WB: base + camada",
+ "190": "HUD 6WB: o mapa vai inteiro uma vez, depois só o que muda, em camada por cima: menos dados, mapa mais rápido. Desligado: cada imagem inteira, alternada. Após reiniciar."
 }

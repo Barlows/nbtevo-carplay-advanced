@@ -533,6 +533,99 @@ static u32 cur_view(u32 *dist, char *ds, u32 cap) {
   }
   return st.next_idx;
 }
+/* Lanes kept with their maneuver (issue #44: Naver Map on a G30; Yandex Navigator reportedly the same). These apps send the
+   lane row with the first update for a turn only, and the next ones (the distance, about once a second) take it away again:
+   LaneGuidanceShowing 0, the lane set sent again without lanes, or a lane index with no set. The cluster and the HUD showed the
+   row for a moment. The last row the iPhone showed now stays with the maneuver it was shown for (cur_view's) until
+   - the iPhone shows a row again (that one replaces it),
+   - the current maneuver changes,
+   - the distance to the maneuver grows more than LANE_HOLD_UP metres over the lowest one since (passed, or turned away),
+   - the route ends (No Route Set, Arrived).
+   A row taken away farther than LANE_HOLD_FAR metres before its maneuver is not kept: Apple Maps can show the lanes of a junction
+   on the way during a long maneuver and take them away after it. Test switch no_lane_hold (read once): the lanes only while the
+   iPhone shows them, as before. lanes_track runs after every message, under st_lock; publish() and rg_view_get() read
+   lanes_now(). */
+#define LANE_HOLD_UP  50
+#define LANE_HOLD_FAR 3000
+static struct {
+  u32 on;   /* a row is noted for maneuver man */
+  u32 kept; /* the iPhone took it away: it is shown in its place */
+  u32 man, idx, low;
+  struct rgs_lanes set;
+} hold;
+static int no_lane_hold(void) {
+  static volatile int on = -1;
+  if (on < 0)
+    on = cfg_switch("no_lane_hold");
+  return on;
+}
+/* the row the iPhone shows now (not empty), or 0 */
+static const struct rgs_lanes *lanes_live(void) {
+  if (!st.has_lane_idx || (st.has_lane_show && !st.lane_show))
+    return 0;
+  const struct rgs_lanes *S = lanes_get(st.lane_idx);
+  return S && S->n ? S : 0;
+}
+/* the row to show: the iPhone's, else the one kept for the current maneuver; *idx its lane index */
+static const struct rgs_lanes *lanes_now(u32 *idx) {
+  const struct rgs_lanes *S = lanes_live();
+  *idx = st.lane_idx;
+  if (!S && hold.on && hold.kept) {
+    *idx = hold.idx;
+    S = &hold.set;
+  }
+  return S;
+}
+static void lanes_track(void) {
+  char b[200], ds[32];
+  u32 dist = st.dist, cur = st.has_cur ? cur_view(&dist, ds, sizeof ds) : 0;
+  const struct rgs_lanes *S = lanes_live();
+  const char *end;
+  if (no_lane_hold() || !st.has_cur || st.route_state == 0 || st.route_state == 2)
+    end = "the route ended";
+  else if (S) {
+    hold.on = 1;
+    hold.kept = 0;
+    hold.man = cur;
+    hold.idx = st.lane_idx;
+    hold.low = dist;
+    /* not "hold.set = *S": that copies through __aeabi_memcpy4, which the unit's libc lacks */
+    memcpy(&hold.set, S, sizeof hold.set);
+    return;
+  } else if (!hold.on)
+    return;
+  else if (cur != hold.man)
+    end = "the next maneuver";
+  else if (dist > hold.low + LANE_HOLD_UP)
+    end = "the distance grew";
+  else if (!hold.kept && dist > LANE_HOLD_FAR)
+    end = "taken away far before the maneuver";
+  else {
+    if (dist < hold.low)
+      hold.low = dist;
+    if (!hold.kept) {
+      const struct rgs_lanes *G = lanes_get(st.lane_idx);
+      const char *why = !st.has_lane_idx                    ? "no lane index"
+                        : st.has_lane_show && !st.lane_show ? "LaneGuidanceShowing 0"
+                        : G                                 ? "its lane set without lanes"
+                                                            : "no lane set for its index";
+      static int said; /* without debug_log: once a session */
+      hold.kept = 1;
+      if (rg_debug_log() || !said) {
+        snprintf(b, sizeof b, "RG lanes %u kept for maneuver %u at %u m: the iPhone took them away (%s; %s)\n", hold.idx, cur, dist,
+                 why, st.src[0] ? st.src : "source not named");
+        log_text(b);
+        said = 1;
+      }
+    }
+    return;
+  }
+  if (hold.on && hold.kept && rg_debug_log()) {
+    snprintf(b, sizeof b, "RG lanes %u of maneuver %u no longer kept: %s\n", hold.idx, hold.man, end);
+    log_text(b);
+  }
+  hold.on = hold.kept = 0;
+}
 /* Each session owns a different target: a late watcher cannot erase a new route, and RAM never survives a reboot. */
 static int route_file(char *out, unsigned cap) {
   const char *base = getenv("RGHOOK_PPS");
@@ -601,12 +694,16 @@ static void publish(void) {
     k += snprintf(b + k, sizeof b - k, "\n");
   }
   /* The lanes the iPhone shows now, left to right: "status/highlight/angle,angle;..." (status 0 not good, 1 good, 2 preferred;
-     highlight 1000 = none; angles as the exit angle, 0 straight on, positive to the right). Only while it shows them. */
+     highlight 1000 = none; angles as the exit angle, 0 straight on, positive to the right). While it shows them, and after it took
+     them away from the same maneuver (lanes_track; lanes_kept names the lane set shown then). */
   if (st.has_lane_idx) {
     k += snprintf(b + k, sizeof b - k, "lane_guidance_index:n:%u\nlane_guidance_showing:n:%u\n", st.lane_idx,
                   st.has_lane_show ? st.lane_show : 1);
-    const struct rgs_lanes *S = lanes_get(st.lane_idx);
-    if ((!st.has_lane_show || st.lane_show) && S && S->n) {
+    u32 lidx;
+    const struct rgs_lanes *S = lanes_now(&lidx);
+    if (S && S == &hold.set)
+      k += snprintf(b + k, sizeof b - k, "lanes_kept:n:%u\n", lidx);
+    if (S) {
       k += snprintf(b + k, sizeof b - k, "lanes::");
       for (u32 q = 0; q < S->n && k < (int)sizeof b - 48; q++) {
         const __typeof__(st.lanes[0].l[0]) *L = &S->l[q];
@@ -1056,6 +1153,7 @@ static void on_rg_locked(u32 mid, const u8 *p, u32 n) {
       log_text(b);
     }
   }
+  lanes_track();
   publish();
 }
 
@@ -1422,6 +1520,7 @@ static void rg_clear(void) {
   session_claimed = 0;
   st_lock();
   memset(&st, 0, sizeof st);
+  memset(&hold, 0, sizeof hold);
   st_unlock();
   p = p ? p : RG_PPS;
   char link[192], tmp[200];
@@ -1495,10 +1594,11 @@ int rg_view_get(struct rg_view *v) {
     v->dist = dist;
     v->units = st.dist_units;
     copy_z(v->road, sizeof v->road, M->road[0] ? M->road : st.road);
-    if (st.has_lane_idx) { /* the lanes the iPhone shows now, as publish() writes them */
-      const struct rgs_lanes *S = lanes_get(st.lane_idx);
-      v->lane_index = st.lane_idx;
-      if ((!st.has_lane_show || st.lane_show) && S)
+    if (st.has_lane_idx) { /* the lanes to show, as publish() writes them (the iPhone's, or kept for the maneuver: lanes_track) */
+      u32 lidx;
+      const struct rgs_lanes *S = lanes_now(&lidx);
+      v->lane_index = lidx;
+      if (S)
         for (u32 q = 0; q < S->n && q < 8; q++) {
           struct rg_lane *L = &v->lanes[v->nl++];
           L->status = S->l[q].status;

@@ -60,7 +60,7 @@
  "50": "Mantieni mappa alle svolte",
  "51": "Opzioni di test",
  "52": "Tipo MOST",
- "53": "Tipo 0 (controllo)",
+ "53": "Tipo 0 (solo chiamate brevi)",
  "54": "Tipo 2 (MOST High)",
  "55": "Tutte le chiamate su MOST High",
  "56": "Log clusterhud dettagliato",
@@ -102,7 +102,7 @@
  "97": "Quadro e HUD MINI.",
  "98": "La mappa sta nel riquadro di guida, dove BMW disegna le frecce.",
  "99": "Mappa su tutto l'HUD. Solo con software del quadro più vecchio.",
- "100": "Come le immagini arrivano al quadro tramite il bus MOST. Lasciare su Automatico salvo richiesta.",
+ "100": "Come le chiamate arrivano al quadro tramite il bus MOST. Le immagini mai come tipo 0: vale solo per le chiamate brevi. Lasciare su Automatico salvo richiesta.",
  "101": "Invia anche le chiamate piccole su MOST High (di norma vanno come tipo 0).",
  "102": "Scrive i messaggi HUD nel log, per le segnalazioni di errori.",
  "103": "Aggiunge dettagli al log del servizio clusterhud, per le segnalazioni di errori.",
@@ -152,5 +152,7 @@
  "185": "Angoli mappa arrotondati",
  "186": "I quattro angoli della mappa su HUD o quadro diventano neri (senza luce), così la mappa ha i bordi arrotondati. Subito.",
  "187": "Decodifica video hardware",
- "188": "Decodifica il video della mappa dell'iPhone con l'hardware video dell'unità (come NBT-AAD), non via software: meno carico. Se fallisce, subentra il software. Dopo un riavvio."
+ "188": "Decodifica il video della mappa dell'iPhone con l'hardware video dell'unità (come NBT-AAD), non via software: meno carico. Se fallisce, subentra il software. Dopo un riavvio.",
+ "189": "HUD 6WB: base + livello",
+ "190": "HUD 6WB: la mappa va intera una volta, poi solo ciò che cambia, come livello sopra: meno dati, mappa più veloce. Spento: ogni immagine intera, a turno. Dopo un riavvio."
 }

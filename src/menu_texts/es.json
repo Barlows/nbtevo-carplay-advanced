@@ -60,7 +60,7 @@
  "50": "Mantener mapa en los giros",
  "51": "Opciones de prueba",
  "52": "Tipo MOST",
- "53": "Tipo 0 (control)",
+ "53": "Tipo 0 (solo llamadas cortas)",
  "54": "Tipo 2 (MOST High)",
  "55": "Todo por MOST High",
  "56": "Registro clusterhud detallado",
@@ -102,7 +102,7 @@
  "97": "Cuadro y HUD de MINI.",
  "98": "El mapa ocupa la zona de guiado, donde BMW dibuja sus flechas.",
  "99": "El mapa ocupa todo el HUD. Solo con software antiguo del cuadro.",
- "100": "Cómo llegan las imágenes al cuadro por el bus MOST. Déjelo en Automático salvo que se lo pidan.",
+ "100": "Cómo llegan las llamadas al cuadro por el bus MOST. Las imágenes nunca van como tipo 0: solo las llamadas cortas. Déjelo en Automático salvo que se lo pidan.",
  "101": "Envía también las llamadas pequeñas por MOST High (normalmente van como tipo 0).",
  "102": "Escribe los mensajes del HUD en el registro, para informes de errores.",
  "103": "Añade detalles al registro del servicio clusterhud, para informes de errores.",
@@ -152,5 +152,7 @@
  "185": "Esquinas del mapa redondeadas",
  "186": "Las cuatro esquinas del mapa en el HUD o el cuadro se ponen negras (sin luz) y el mapa queda con bordes redondeados. Se aplica al instante.",
  "187": "Decodificar vídeo por hardware",
- "188": "Decodifica el vídeo del mapa del iPhone con el hardware de vídeo de la unidad (como NBT-AAD), no por software: menos carga. Si falla, sigue el software. Tras reiniciar."
+ "188": "Decodifica el vídeo del mapa del iPhone con el hardware de vídeo de la unidad (como NBT-AAD), no por software: menos carga. Si falla, sigue el software. Tras reiniciar.",
+ "189": "HUD 6WB: base + capa",
+ "190": "HUD 6WB: el mapa va entero una vez y luego solo lo que cambia, en capa encima: menos datos, mapa más rápido. Apagado: cada imagen entera, por turnos. Tras reiniciar."
 }

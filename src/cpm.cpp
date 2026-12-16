@@ -2309,7 +2309,8 @@ const unsigned kRowsGuide[] = { 566 };  // the "Guidance settings >" button
 const unsigned kRowsBlack[] = { 269 };  // "Force HUD black"
 // Type 4 (the packetizer batch) and MOST High are the two the MINI digital cluster takes (2026-12-11): forcing one. MOST High is type 2
 // since 2.0.0-beta.15 (clusterhud 0.5.16 sends every MOST High call as type 2, the fastest in the car, issue #89; a kept 1 or 3 is read
-// as 2 by the service and shows on this row)
+// as 2 by the service and shows on this row). Type 0 puts only the small calls on the control channel: clusterhud 0.5.17 never sends a
+// picture (C05) as type 0, it goes as type 2 (or inside a type 4 batch), hence "Type 0 (small calls only)"
 const Pick kMostTx[4] = { { 228, 229, "auto", "Automatic" }, { 232, 233, "0", "Type 0" }, { 236, 237, "2", "Type 2" }, { 593, 594, "4", "Type 4" } };
 // Tester options > Wait time: clusterhud prefs/call_wait, ms a single call waits for its answer at most (none = the answer or 300 ms)
 const Pick kCallWait[5] = { { 620, 621, "ack", "Wait for answer" }, { 624, 625, "10", "10 ms" }, { 628, 629, "20", "20 ms" },
@@ -2320,12 +2321,17 @@ const int kCallWaitMs[5] = { 0, 10, 20, 50, 75 };
 const Pick kFps[6] = { { 679, 680, "10", "10 fps" }, { 683, 684, "15", "15 fps" }, { 687, 688, "20", "20 fps" },
                        { 720, 721, "25", "25 fps" }, { 724, 725, "30", "30 fps" }, { 728, 729, "40", "40 fps" } };
 const int kFpsVal[6] = { 10, 15, 20, 25, 30, 40 };
-// clusterhud prefs as checkboxes: the file with its value when ticked, none when not (read when the service starts)
-const Pick kPrefBox[4] = { { 218, 219, "near_off_carplay", "Map covers the arrow" },
-                           { 241, 242, "most_mix", "All calls on MOST High" },
-                           { 245, 246, "log", "clusterhud detailed log" },
-                           { 663, 664, "bmp_noclear", "No clear before picture" } };
-const char *const kPrefOn[4] = { "1", "0", "2", "1" };
+// clusterhud prefs as checkboxes: the file with its value when ticked, none when not (read when the service starts).
+// bmp_swap 0 (2.0.0-beta.16, Tester options "6WB HUD: base + layer"): the 6WB HUD's map as a whole base on one picture surface and
+// layers of what changed on the other (clusterhud's bmp_delta), instead of its default since 0.5.16 (CHS_QUIRK_BMP_SWAP: every picture
+// whole into the hidden surface, then swapped, the sender a car runs daily, issue #89). Unticked = no file = the profile's default.
+const int kPrefBoxN = 5;
+const Pick kPrefBox[kPrefBoxN] = { { 218, 219, "near_off_carplay", "Map covers the arrow" },
+                                   { 241, 242, "most_mix", "All calls on MOST High" },
+                                   { 245, 246, "log", "clusterhud detailed log" },
+                                   { 663, 664, "bmp_noclear", "No clear before picture" },
+                                   { 773, 774, "bmp_swap", "6WB HUD: base + layer" } };
+const char *const kPrefOn[kPrefBoxN] = { "1", "0", "2", "1", "0" };
 const char *const kChsPrefs = "/var/opt/hmi/data/rw/clusterhud/prefs";
 // size 2: the cluster's picture-in-picture (CarPlay map in cluster), hud_video's display 1
 const int kMapW[3] = { 248, 408, 800 }, kMapH[3] = { 116, 119, 480 }, kMapX[3] = { 0, -158, 0 }, kAltH[3] = { 116, 120, 480 };
@@ -3244,7 +3250,7 @@ bool appOnInit(bmw::PluginApp *self) {
     static const PStub dpi[3] = { onPick<2, 0>, onPick<2, 1>, onPick<2, 2> };
     static const PStub det[5] = { onPick<3, 0>, onPick<3, 1>, onPick<3, 2>, onPick<3, 3>, onPick<3, 4> };
     static const PStub tx[4] = { onPick<4, 0>, onPick<4, 1>, onPick<4, 2>, onPick<4, 3> };
-    static const PStub box[4] = { onPick<5, 0>, onPick<5, 1>, onPick<5, 2>, onPick<5, 3> };
+    static const PStub box[kPrefBoxN] = { onPick<5, 0>, onPick<5, 1>, onPick<5, 2>, onPick<5, 3>, onPick<5, 4> };
     static const PStub guide[3] = { onPick<6, 0>, onPick<6, 1>, onPick<6, 2> };
     static const PStub wait[5] = { onPick<7, 0>, onPick<7, 1>, onPick<7, 2>, onPick<7, 3>, onPick<7, 4> };
     pickRegister(self, kMapSize, 2, size);
@@ -3252,7 +3258,7 @@ bool appOnInit(bmw::PluginApp *self) {
     pickRegister(self, kMapDpi, 3, dpi);
     pickRegister(self, kMapDet, 5, det);
     pickRegister(self, kMostTx, 4, tx);
-    pickRegister(self, kPrefBox, 4, box);
+    pickRegister(self, kPrefBox, kPrefBoxN, box);
     pickRegister(self, kGuide, 3, guide);
     pickRegister(self, kCallWait, 5, wait);
     static const PStub fps[6] = { onPick<8, 0>, onPick<8, 1>, onPick<8, 2>, onPick<8, 3>, onPick<8, 4>, onPick<8, 5> };
@@ -3276,7 +3282,7 @@ bool appOnInit(bmw::PluginApp *self) {
     pickTick(kMostTx, 4, mostTxLevel());
     pickTick(kCallWait, 5, callWaitLevel());
     pickTick(kFps, 6, fpsLevel());
-    for (int k = 0; k < 4; k++)
+    for (int k = 0; k < kPrefBoxN; k++)
       self->updateModel(kPrefBox[k].model, prefBoxOn(k));
   }
   rowsForCar();

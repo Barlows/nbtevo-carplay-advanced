@@ -60,7 +60,7 @@
  "50": "Karte beim Abbiegen behalten",
  "51": "Testeroptionen",
  "52": "MOST-Typ",
- "53": "Typ 0 (Steuerung)",
+ "53": "Typ 0 (nur kleine Aufrufe)",
  "54": "Typ 2 (MOST High)",
  "55": "Alle Aufrufe über MOST High",
  "56": "Ausführliches clusterhud-Log",
@@ -102,7 +102,7 @@
  "97": "MINI Kombiinstrument und HUD.",
  "98": "Die Karte sitzt im Navigationsfeld, wo BMW seine Pfeile zeigt.",
  "99": "Karte über das ganze HUD. Nur mit älterer Kombi-Software.",
- "100": "Wie Bilder über den MOST-Bus zum Kombiinstrument gelangen. Auf Automatisch lassen, außer auf Nachfrage.",
+ "100": "Wie Aufrufe über den MOST-Bus zum Kombiinstrument gelangen. Bilder nie als Typ 0: Typ 0 gilt nur für kleine Aufrufe. Auf Automatisch lassen, außer auf Nachfrage.",
  "101": "Sendet auch die kleinen Aufrufe über MOST High (normalerweise als Typ 0).",
  "102": "Schreibt HUD-Meldungen ins Log, für Fehlerberichte.",
  "103": "Mehr Details im Log des clusterhud-Dienstes, für Fehlerberichte.",
@@ -152,5 +152,7 @@
  "185": "Abgerundete Kartenecken",
  "186": "Die vier Ecken der Karte im HUD oder Kombi werden schwarz (kein Licht), die Karte hat so runde Kanten. Gilt sofort.",
  "187": "Hardware-Videodekodierung",
- "188": "Dekodiert das Kartenvideo des iPhones mit der Videohardware der Headunit (wie NBT-AAD) statt in Software: weniger Last. Bei Fehlern übernimmt Software. Gilt nach Neustart."
+ "188": "Dekodiert das Kartenvideo des iPhones mit der Videohardware der Headunit (wie NBT-AAD) statt in Software: weniger Last. Bei Fehlern übernimmt Software. Gilt nach Neustart.",
+ "189": "6WB-HUD: Basis + Ebene",
+ "190": "6WB-HUD: Die Karte geht einmal ganz, dann nur Änderungen als Ebene darüber: weniger Daten, schnellere Karte. Aus: jedes Bild ganz, Bildflächen im Wechsel. Nach Neustart."
 }

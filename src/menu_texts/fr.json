@@ -60,7 +60,7 @@
  "50": "Garder la carte aux virages",
  "51": "Options de test",
  "52": "Type MOST",
- "53": "Type 0 (contrôle)",
+ "53": "Type 0 (petits appels)",
  "54": "Type 2 (MOST High)",
  "55": "Tous les appels sur MOST High",
  "56": "Journal clusterhud détaillé",
@@ -102,7 +102,7 @@
  "97": "Combiné et HUD MINI.",
  "98": "La carte occupe la zone de guidage, où BMW dessine ses flèches.",
  "99": "La carte remplit le HUD. Ancien logiciel du combiné requis.",
- "100": "Mode de transmission des images au combiné via le bus MOST. Laissez sur Automatique sauf demande.",
+ "100": "Transmission des appels au combiné via le bus MOST. Les images jamais en type 0 : il ne sert qu'aux petits appels. Laissez sur Automatique sauf demande.",
  "101": "Envoie aussi les petits appels sur MOST High (normalement en type 0).",
  "102": "Écrit les messages HUD dans le journal, pour les rapports de bug.",
  "103": "Ajoute des détails au journal du service clusterhud, pour les rapports de bug.",
@@ -152,5 +152,7 @@
  "185": "Coins de carte arrondis",
  "186": "Les quatre coins de la carte sur le HUD ou le combiné passent au noir (sans lumière) : la carte a des bords arrondis. Immédiat.",
  "187": "Décodage vidéo matériel",
- "188": "Décode la vidéo de carte de l'iPhone avec le matériel vidéo de l'unité (comme NBT-AAD), pas en logiciel : moins de charge. Si échec, le logiciel reprend. Après redémarrage."
+ "188": "Décode la vidéo de carte de l'iPhone avec le matériel vidéo de l'unité (comme NBT-AAD), pas en logiciel : moins de charge. Si échec, le logiciel reprend. Après redémarrage.",
+ "189": "HUD 6WB : base + calque",
+ "190": "HUD 6WB : la carte part entière une fois, puis seuls les changements, en calque : moins de données, carte plus rapide. Désactivé : chaque image entière. Après redémarrage."
 }
