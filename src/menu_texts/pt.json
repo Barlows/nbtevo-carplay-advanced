@@ -61,7 +61,7 @@
  "51": "Opções de teste",
  "52": "Tipo MOST",
  "53": "Tipo 0 (comando)",
- "54": "Tipo 1 (MOST High)",
+ "54": "Tipo 2 (MOST High)",
  "55": "Todas as chamadas no MOST High",
  "56": "Log clusterhud detalhado",
  "57": "Inverter sentido do zoom",
@@ -150,5 +150,7 @@
  "183": "1024 cores",
  "184": "2048 cores",
  "185": "Cantos do mapa arredondados",
- "186": "Os quatro cantos do mapa no HUD ou no painel ficam pretos (sem luz), e o mapa fica com bordas arredondadas. Aplica-se na hora."
+ "186": "Os quatro cantos do mapa no HUD ou no painel ficam pretos (sem luz), e o mapa fica com bordas arredondadas. Aplica-se na hora.",
+ "187": "Descodificar vídeo em hardware",
+ "188": "Descodifica o vídeo do mapa do iPhone com o hardware de vídeo da unidade (como o NBT-AAD), não por software: menos carga. Se falhar, o software assume. Após reiniciar."
 }

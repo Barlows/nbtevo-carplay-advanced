@@ -137,6 +137,27 @@ class MenuHudMap(unittest.TestCase):
             r = self.run_in(d, 2, 0, 2, 0)
             self.assertEqual(r['hud_video.off'], '800 480 64 0 0 438 0 1 40 1')
 
+    def test_full_hud_takes_the_huds_box(self):
+        # hud_area (the player saw clusterhud's extended box): Full HUD is drawn there and the iPhone told its size. The 6WB's
+        # 250 x 116 at (-66,-27) (issue #89; 0x2C at its bottom right) -> 248 x 116 there; the F54's box repeats its old numbers
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, 'hud_area').write_text('250 116 -66 -27\n')
+            r = self.run_in(d, 1, 0, 2, 0)  # Full HUD, 64 colours, 300 dpi, 1x
+            self.assertEqual(r['hud_video.off'], '248 116 64 -66 -27 438 0 1 40')
+            self.assertEqual(r['alt_screen.off'], '248 116 2 1 2 16 1 300 25')
+            self.assertEqual(r['levels'], '1 0 2 0')
+            r = self.run_in(d, 1, 0, 2, 4)  # 2x: the iPhone twice the box, drawn at the box
+            self.assertEqual(r['alt_screen.off'], '496 232 2 1 2 16 1 600 25')
+            r = self.run_in(d, 0, 0, 2, 0)  # Normal: back to (0, 0)
+            self.assertEqual(r['hud_video.off'], '248 116 64 0 0 438 0 1 40')
+            Path(d, 'hud_area').write_text('410 119 -158 0\n')  # the F54
+            r = self.run_in(d, 1, 0, 2, 0)
+            self.assertEqual(r['hud_video.off'], '408 119 64 -158 0 438 0 1 40')
+            self.assertEqual(r['alt_screen.off'], '408 120 2 1 2 16 1 300 25')
+            Path(d, 'hud_area').write_text('9999 1 5 5\n')  # nonsense: the F54's numbers
+            r = self.run_in(d, 1, 0, 2, 0)
+            self.assertEqual(r['hud_video.off'], '408 119 64 -158 0 438 0 1 40')
+
     def test_mini_cluster_map_size(self):
         # 2.0.0-beta.10: a MINI tells the iPhone the MINI digital's box from the first start (not the G30's 800 x 480, which the player
         # fitted into a 240 x 144 far view); Map size Normal = 112 rows (above the mileage row), Full HUD = the whole 356 x 144

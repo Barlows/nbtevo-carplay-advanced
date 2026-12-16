@@ -61,7 +61,7 @@
  "51": "Opzioni di test",
  "52": "Tipo MOST",
  "53": "Tipo 0 (controllo)",
- "54": "Tipo 1 (MOST High)",
+ "54": "Tipo 2 (MOST High)",
  "55": "Tutte le chiamate su MOST High",
  "56": "Log clusterhud dettagliato",
  "57": "Inverti direzione zoom",
@@ -150,5 +150,7 @@
  "183": "1024 colori",
  "184": "2048 colori",
  "185": "Angoli mappa arrotondati",
- "186": "I quattro angoli della mappa su HUD o quadro diventano neri (senza luce), così la mappa ha i bordi arrotondati. Subito."
+ "186": "I quattro angoli della mappa su HUD o quadro diventano neri (senza luce), così la mappa ha i bordi arrotondati. Subito.",
+ "187": "Decodifica video hardware",
+ "188": "Decodifica il video della mappa dell'iPhone con l'hardware video dell'unità (come NBT-AAD), non via software: meno carico. Se fallisce, subentra il software. Dopo un riavvio."
 }

@@ -61,7 +61,7 @@
  "51": "Testeroptionen",
  "52": "MOST-Typ",
  "53": "Typ 0 (Steuerung)",
- "54": "Typ 1 (MOST High)",
+ "54": "Typ 2 (MOST High)",
  "55": "Alle Aufrufe über MOST High",
  "56": "Ausführliches clusterhud-Log",
  "57": "Zoomrichtung umkehren",
@@ -150,5 +150,7 @@
  "183": "1024 Farben",
  "184": "2048 Farben",
  "185": "Abgerundete Kartenecken",
- "186": "Die vier Ecken der Karte im HUD oder Kombi werden schwarz (kein Licht), die Karte hat so runde Kanten. Gilt sofort."
+ "186": "Die vier Ecken der Karte im HUD oder Kombi werden schwarz (kein Licht), die Karte hat so runde Kanten. Gilt sofort.",
+ "187": "Hardware-Videodekodierung",
+ "188": "Dekodiert das Kartenvideo des iPhones mit der Videohardware der Headunit (wie NBT-AAD) statt in Software: weniger Last. Bei Fehlern übernimmt Software. Gilt nach Neustart."
 }

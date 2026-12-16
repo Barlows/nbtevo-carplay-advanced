@@ -237,6 +237,7 @@ enum {
   OPT_GUIDED,
   OPT_CLCARD,
   OPT_ROUND,
+  OPT_HW,
   OPT_N
 };
 Option g_options[OPT_N] = {
@@ -277,6 +278,10 @@ Option g_options[OPT_N] = {
   { "hud_video", 740, 741, "CarPlay guidance in cluster", false },
   // 2.0.0-beta.14: the map player makes the four corners of a map picture transparent (pipplayer.cpp, hud_map_round); read every 16 pictures
   { "hud_map_round", 757, 758, "Round map corners", false },
+  // 2.0.0-beta.15: Tester options: hud_video_hw, the map video decoded by the unit's own hardware (a second context of the factory
+  // mm-renderer, NBT-AAD's path; pipdecoder.h) instead of OpenH264; hudvideo.h falls back to OpenH264 when it fails. Read when the
+  // player starts
+  { "hud_video_hw", 765, 766, "Hardware video decoding", false },
 };
 const unsigned kActRestart = 9;
 bool g_media, g_padTilts;  // test switches media_gestures, touchpad_tilts
@@ -2276,8 +2281,9 @@ void urlFor(int k) {
 // The map's numbers live in hud_video (what is drawn: w h colours x y seg tx sender keep display) and alt_screen (what the iPhone is
 // told: w h description main 111 MB show dpi maxFPS appearance); with the map off in hud_video.off / alt_screen.off. A choice
 // rewrites only its own fields there, so numbers set by hand in the other fields stay. What the menu shows is read back from them.
-//  - Map size: Normal = the map box 248 x 116 at 0 (the iPhone 248 x 116); Full HUD = 408 x 119 at -158 (the F54's whole HUD,
-//    car 2026-12-09; the iPhone 408 x 120).
+//  - Map size: Normal = the map box 248 x 116 at 0 (the iPhone 248 x 116); Full HUD = the HUD's whole box as the player saw it from
+//    clusterhud (carplaymenu/hud_area "w h x y", width down to a multiple of 4): the 6WB's 250 x 116 at (-66,-27) -> 248 x 116 there
+//    (issue #89); without it 408 x 119 at -158, the F54's whole HUD (car 2026-12-09; the iPhone 408 x 120), which hud_area repeats.
 //  - Map colours: hud_video's colours and clusterhud's bmp_colours: 64, 128 or all (0 / 1 = no cut; ~400 ms a picture at full width);
 //    1024 / 2048: no count cut, clusterhud's bmp_bits "3 4 3" / "4 4 3" (bits a channel of a 32-bit picture, the 6WB's). All colours
 //    leaves bmp_bits to clusterhud: 4096 (4 4 4) on the 6WB since 0.5.11, every colour of the 16-bit MINI digital.
@@ -2301,8 +2307,10 @@ const Pick kMapDet[5] = { { 205, 206, "100", "1x" }, { 557, 558, "125", "1.25x" 
 const Pick kGuide[3] = { { 569, 570, "0", "With map" }, { 573, 574, "1", "Apple Maps mode" }, { 577, 578, "2", "Waze mode" } };
 const unsigned kRowsGuide[] = { 566 };  // the "Guidance settings >" button
 const unsigned kRowsBlack[] = { 269 };  // "Force HUD black"
-// Type 4 (the packetizer batch) and Type 1 (MOST High single) are the two the MINI digital cluster takes (2026-12-11): forcing one
-const Pick kMostTx[4] = { { 228, 229, "auto", "Automatic" }, { 232, 233, "0", "Type 0" }, { 236, 237, "1", "Type 1" }, { 593, 594, "4", "Type 4" } };
+// Type 4 (the packetizer batch) and MOST High are the two the MINI digital cluster takes (2026-12-11): forcing one. MOST High is type 2
+// since 2.0.0-beta.15 (clusterhud 0.5.16 sends every MOST High call as type 2, the fastest in the car, issue #89; a kept 1 or 3 is read
+// as 2 by the service and shows on this row)
+const Pick kMostTx[4] = { { 228, 229, "auto", "Automatic" }, { 232, 233, "0", "Type 0" }, { 236, 237, "2", "Type 2" }, { 593, 594, "4", "Type 4" } };
 // Tester options > Wait time: clusterhud prefs/call_wait, ms a single call waits for its answer at most (none = the answer or 300 ms)
 const Pick kCallWait[5] = { { 620, 621, "ack", "Wait for answer" }, { 624, 625, "10", "10 ms" }, { 628, 629, "20", "20 ms" },
                             { 632, 633, "50", "50 ms" }, { 636, 637, "75", "75 ms" } };
@@ -2455,8 +2463,20 @@ bool clusterFull() {
   snprintf(p, sizeof p, "%s/cluster_map_full", kCfgDir);
   return flagGet(p);
 }
-void mapBox(int size, int &w, int &h, int &ah) {
-  w = kMapW[size], h = kMapH[size], ah = kAltH[size];
+// the HUD's whole box the player saw (carplaymenu/hud_area "w h x y", pipplayer.cpp hudAreaKeep): false if none or out of range
+bool hudArea(int &w, int &h, int &x, int &y) {
+  char p[128];
+  int v[4];
+  snprintf(p, sizeof p, "%s/hud_area", kCfgDir);
+  if (numsRead(p, v, 4) != 4 || v[0] < 64 || v[0] > 800 || v[1] < 32 || v[1] > 480 || v[2] < -400 || v[2] > 0 || v[3] < -240 || v[3] > 0)
+    return false;
+  w = v[0] & ~3, h = v[1], x = v[2], y = v[3];
+  return true;
+}
+void mapBox(int size, int &w, int &h, int &ah, int &x, int &y) {
+  w = kMapW[size], h = kMapH[size], ah = kAltH[size], x = kMapX[size], y = 0;
+  if (size == 1 && hudArea(w, h, x, y))
+    ah = (h + 1) & ~1;  // the iPhone: an even height
   if (size != 2)
     return;
   char p[128];
@@ -2499,9 +2519,10 @@ void mapApply(int size, int col, int dpi, int det) {
   char hp[128], ap[128];
   int hv[10], as[10];
   mapRead(hv, as);
-  int bw, bh, ah;
-  mapBox(size, bw, bh, ah);
-  hv[0] = bw, hv[1] = bh, hv[3] = kMapX[size], hv[9] = size == 2;
+  int bw, bh, ah, bx, by;
+  mapBox(size, bw, bh, ah, bx, by);
+  hv[0] = bw, hv[1] = bh, hv[3] = bx, hv[9] = size == 2;
+  hv[4] = size == 1 ? by : hv[4] < 0 ? 0 : hv[4];  // y: Full HUD's (the 6WB's -27); a y set by hand for Normal stays, one above the box goes
   if (col >= 0)
     hv[2] = kCols[col];
   as[0] = (bw * kDets[det] / 100 + 1) & ~1, as[1] = (ah * kDets[det] / 100 + 1) & ~1;
@@ -2520,22 +2541,25 @@ void pickTick(const Pick *g, int n, int k) {
     g_app->updateModel(g[j].model, j == k);
 }
 // At the HMI's start: "Map in cluster" still told the iPhone a box other than the cluster's own (map_area, seen by the player in an
-// earlier session): hud_video and alt_screen rewritten for it, Map detail / scale / colours kept. Connectivity reads alt_screen at
-// its start: from the next restart on.
+// earlier session), or "Full HUD" another than the HUD's whole box (hud_area): hud_video and alt_screen rewritten for it, Map detail /
+// scale / colours kept. Connectivity reads alt_screen at its start: from the next restart on.
 void mapAreaFollow() {
-  int hv[10], as[10], bw, bh, ah;
+  int hv[10], as[10], bw, bh, ah, bx, by, ax, ay, aw, ahh;
   mapRead(hv, as);
-  if (hv[9] != 1)
+  bool cluster = hv[9] == 1, full = !cluster && hv[3] < 0 && hudArea(aw, ahh, ax, ay);
+  if (!cluster && !full)
     return;
-  mapBox(2, bw, bh, ah);
-  if (hv[0] == bw && hv[1] == bh)
+  int target = cluster ? 2 : 1;
+  mapBox(target, bw, bh, ah, bx, by);
+  if (hv[0] == bw && hv[1] == bh && (cluster || (hv[3] == bx && hv[4] == by)))
     return;
   int size, col, dpi, det;
   mapLevels(size, col, dpi, det);
-  mapApply(2, col, dpi, det);
-  char b[160];
-  snprintf(b, sizeof b, "CarPlayMenu: Map in cluster: the cluster's box %dx%d (map_area) instead of %dx%d, from the next restart", bw, bh, hv[0],
-           hv[1]);
+  mapApply(target, col, dpi, det);
+  char b[200];
+  snprintf(b, sizeof b, cluster ? "CarPlayMenu: Map in cluster: the cluster's box %dx%d (map_area) instead of %dx%d, from the next restart"
+                                : "CarPlayMenu: Full HUD: the HUD's whole box %dx%d (hud_area) instead of %dx%d, from the next restart",
+           bw, bh, hv[0], hv[1]);
   logLine(b);
 }
 // "Use map or turn card" (2026-12-11): the opt-in for CarPlay's second screen (alt_screen). On = hud_video there (what the three rows
@@ -2655,7 +2679,7 @@ int mostTxLevel() {
   int v[1];
   snprintf(p, sizeof p, "%s/most_tx", kChsPrefs);
   int n = numsRead(p, v, 1);
-  return n == 1 && v[0] == 0 ? 1 : n == 1 && v[0] == 1 ? 2 : n == 1 && v[0] == 4 ? 3 : 0;
+  return n == 1 && v[0] == 0 ? 1 : n == 1 && v[0] >= 1 && v[0] <= 3 ? 2 : n == 1 && v[0] == 4 ? 3 : 0;
 }
 int fpsLevel() {
   int hv[10], as[10];
@@ -3033,6 +3057,9 @@ bool onCard(void *, const bmw::Parcel &) {
 bool onRound(void *, const bmw::Parcel &) {
   return toggle(OPT_ROUND);
 }
+bool onHw(void *, const bmw::Parcel &) {
+  return toggle(OPT_HW);
+}
 bool onBlack(void *, const bmw::Parcel &) {
   return toggle(OPT_BLACK);
 }
@@ -3152,7 +3179,7 @@ void *g_vtbl[2 + kVtblSlots];
 
 bool appOnInit(bmw::PluginApp *self) {
   typedef bool (*Stub)(void *, const bmw::Parcel &);
-  static const Stub stubs[OPT_N] = { onFullscreen, onKnob, onPad, onTap, onTwo, onZoom, onHud, onFill, onBlink, onHudDbg, onHudVideo, onZoomRev, onClMap, onZoomCmd, onCard, onBlack, onCcf, onFps, onEag, onGuided, onClCard, onRound };
+  static const Stub stubs[OPT_N] = { onFullscreen, onKnob, onPad, onTap, onTwo, onZoom, onHud, onFill, onBlink, onHudDbg, onHudVideo, onZoomRev, onClMap, onZoomCmd, onCard, onBlack, onCcf, onFps, onEag, onGuided, onClCard, onRound, onHw };
   static const Stub sens[3] = { onSensLow, onSensMid, onSensHigh };
   for (int i = 0; i < OPT_N; i++) {
     bmw::ActionDelegate d;

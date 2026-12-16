@@ -88,6 +88,8 @@
          Applies after a restart.
   668 No clear before picture: Leaves out the clear before each map picture after the first: one call per picture instead of two.
          Applies after a restart.
+  769 Hardware video decoding: Decodes the iPhone's map video in the head unit's video hardware (as NBT-AAD does), not in software:
+         less load. Software takes over if it fails. Applies after a restart.
   675 Frame rate: How many pictures a second the iPhone sends for the map (25 by default). More can mean less delay but more work for
          the head unit. Applies after a restart.
   609 Check Control filter: Hooks the HMI to log Check Control popups; IDs in cc_filter get none. Off by default. Applies after a
@@ -134,6 +136,7 @@
       <raAction id="218"/>
       <raAction id="266"/>
       <raAction id="757"/>
+      <raAction id="765"/>
       <hmiAction id="222" target="223"/>
       <raAction id="124"/>
       <raAction id="125"/>
@@ -248,9 +251,12 @@
       <textIdModel id="220" textId="50"><synonyms/></textIdModel>
       <raBoolModel id="267"/>
       <raBoolModel id="758"/>
+      <raBoolModel id="766"/>
+      <textIdModel id="767" textId="187"><synonyms/></textIdModel>
       <textIdModel id="268" textId="61"><synonyms/></textIdModel>
       <textIdModel id="759" textId="185"><synonyms/></textIdModel>
       <textIdModel id="763" textId="186"><synonyms/></textIdModel>
+      <textIdModel id="771" textId="188"><synonyms/></textIdModel>
       <imageIdModel id="381" imageId="56007"/>
       <textIdModel id="224" textId="51"><synonyms/></textIdModel>
       <raBoolModel id="129"/>
@@ -506,6 +512,7 @@
       <raPreviewModel id="323" modelType="StatePreview" previewState="322"/>
       <raPreviewModel id="325" modelType="StatePreview" previewState="324"/>
       <raPreviewModel id="764" modelType="StatePreview" previewState="761"/>
+      <raPreviewModel id="772" modelType="StatePreview" previewState="769"/>
       <raPreviewModel id="337" modelType="StatePreview" previewState="336"/>
       <raPreviewModel id="339" modelType="StatePreview" previewState="338"/>
       <raPreviewModel id="341" modelType="StatePreview" previewState="340"/>
@@ -677,6 +684,7 @@
           <checkbox action="732" id="735" model="733" previewModel="736" text="" textModel="734"/>
           <checkbox action="655" id="658" model="656" previewModel="659" text="" textModel="657"/>
           <checkbox action="663" id="666" model="664" previewModel="667" text="" textModel="665"/>
+          <checkbox action="765" id="768" model="766" previewModel="772" text="" textModel="767"/>
           <button action="671" id="678" model="673" previewModel="674" text=""/>
           <checkbox action="604" id="607" model="605" previewModel="608" text="" textModel="606"/>
         </components>
@@ -961,6 +969,11 @@
       <hmiState id="668" text="No clear before picture" textModel="665">
         <components>
           <label id="669" model="670" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
+        </components>
+      </hmiState>
+      <hmiState id="769" text="Hardware video decoding" textModel="767">
+        <components>
+          <label id="770" model="771" text=""><properties><property id="2" value="false"/><property id="9" value="560"/><property id="10" value="620"/><property id="20" value="0"/><property id="21" value="0"/></properties></label>
         </components>
       </hmiState>
       <hmiState id="675" text="Frame rate" textModel="673">

@@ -61,7 +61,7 @@
  "51": "Opciones de prueba",
  "52": "Tipo MOST",
  "53": "Tipo 0 (control)",
- "54": "Tipo 1 (MOST High)",
+ "54": "Tipo 2 (MOST High)",
  "55": "Todo por MOST High",
  "56": "Registro clusterhud detallado",
  "57": "Invertir sentido del zoom",
@@ -150,5 +150,7 @@
  "183": "1024 colores",
  "184": "2048 colores",
  "185": "Esquinas del mapa redondeadas",
- "186": "Las cuatro esquinas del mapa en el HUD o el cuadro se ponen negras (sin luz) y el mapa queda con bordes redondeados. Se aplica al instante."
+ "186": "Las cuatro esquinas del mapa en el HUD o el cuadro se ponen negras (sin luz) y el mapa queda con bordes redondeados. Se aplica al instante.",
+ "187": "Decodificar vídeo por hardware",
+ "188": "Decodifica el vídeo del mapa del iPhone con el hardware de vídeo de la unidad (como NBT-AAD), no por software: menos carga. Si falla, sigue el software. Tras reiniciar."
 }

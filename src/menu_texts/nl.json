@@ -61,7 +61,7 @@
  "51": "Testeropties",
  "52": "MOST-type",
  "53": "Type 0 (besturing)",
- "54": "Type 1 (MOST High)",
+ "54": "Type 2 (MOST High)",
  "55": "Alle aanroepen via MOST High",
  "56": "Uitgebreid clusterhud-log",
  "57": "Zoomrichting omkeren",
@@ -150,5 +150,7 @@
  "183": "1024 kleuren",
  "184": "2048 kleuren",
  "185": "Afgeronde kaarthoeken",
- "186": "De vier hoeken van de kaart op de HUD of het instrumentenpaneel worden zwart (geen licht), zodat de kaart ronde randen heeft. Direct actief."
+ "186": "De vier hoeken van de kaart op de HUD of het instrumentenpaneel worden zwart (geen licht), zodat de kaart ronde randen heeft. Direct actief.",
+ "187": "Hardware-videodecodering",
+ "188": "Decodeert de kaartvideo van de iPhone met de videohardware van de headunit (zoals NBT-AAD), niet in software: minder belasting. Bij fouten neemt software over. Na herstart."
 }

@@ -61,7 +61,7 @@
  "51": "Tester options",
  "52": "MOST type",
  "53": "Type 0 (control)",
- "54": "Type 1 (MOST High)",
+ "54": "Type 2 (MOST High)",
  "55": "All calls on MOST High",
  "56": "Detailed clusterhud log",
  "57": "Reverse zoom direction",
@@ -150,5 +150,7 @@
  "183": "1024 colours",
  "184": "2048 colours",
  "185": "Round map corners",
- "186": "The four corners of the HUD or cluster map go black (no light), so the map has rounded edges. Applies at once."
+ "186": "The four corners of the HUD or cluster map go black (no light), so the map has rounded edges. Applies at once.",
+ "187": "Hardware video decoding",
+ "188": "Decodes the iPhone's map video in the head unit's video hardware (as NBT-AAD does), not in software: less load. Software takes over if it fails. Applies after a restart."
 }
