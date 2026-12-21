@@ -16,6 +16,7 @@ MAIN = r'''
 #include <cstring>
 #include <map>
 #include <string>
+#include <vector>
 #include "src/pipscreen.h"
 static void say(const char *t) { printf("LOG %s\n", t); }
 struct FakeScreen {
@@ -68,7 +69,8 @@ int main(int argc, char **argv) {
          S.iv[51][0], S.iv[54].empty() ? -1 : S.iv[54][0], S.iv[16][0], S.iv[46][0]);
   for (auto &c : S.calls) printf("CALL %s\n", c.c_str());
   FILE *f = fopen(argv[2], "wb"); fwrite(S.mem, 1, sizeof S.mem, f); fclose(f);
-  printf("close %d destroyed %d hidden %d\n", o.close(), S.destroyed, S.iv[51][0]);
+  int closed = o.close();  // before its effects are read: their order in printf is unspecified
+  printf("close %d destroyed %d hidden %d\n", closed, S.destroyed, S.iv[51][0]);
   return 0;
 }
 '''

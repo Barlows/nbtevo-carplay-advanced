@@ -1220,12 +1220,23 @@ int PairingSessionDeriveKey(void *ps, const void *salt, unsigned long sl, const 
   return r;
 }
 
+#if defined(__linux__)
+struct as_sin { /* Linux sockaddr_in (host tests) */
+  u16 family;
+  u16 port; /* network order */
+  u32 addr;
+  u8 zero[8];
+};
+#define as_sin_init(s) ((s).family = 2)
+#else
 struct as_sin { /* BSD sockaddr_in (QNX io-pkt) */
   u8 len, family;
   u16 port; /* network order */
   u32 addr;
   u8 zero[8];
 };
+#define as_sin_init(s) ((s).len = sizeof(s), (s).family = 2)
+#endif
 struct as_net {
   int (*socket)(int, int, int);
   int (*bind)(int, const void *, int);
@@ -1623,8 +1634,7 @@ static int as_pip_start(void) {
     return -1;
   struct as_sin a;
   memset(&a, 0, sizeof a);
-  a.len = sizeof a;
-  a.family = 2;
+  as_sin_init(a);
   a.addr = 0x0100007f; /* 127.0.0.1 in memory order */
   int al = sizeof a;
   struct {
@@ -1782,8 +1792,7 @@ static int as_take_listen(void) {
   g_net.setsockopt(fd, 0xffff /* SOL_SOCKET */, 4 /* SO_REUSEADDR */, &one, sizeof one);
   struct as_sin a;
   memset(&a, 0, sizeof a);
-  a.len = sizeof a;
-  a.family = 2;
+  as_sin_init(a);
   int al = sizeof a;
   if (g_net.bind(fd, &a, sizeof a) < 0 || g_net.listen(fd, 1) < 0 || g_net.getsockname(fd, &a, &al) < 0) {
     close(fd);

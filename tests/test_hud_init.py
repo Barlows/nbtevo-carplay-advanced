@@ -16,6 +16,8 @@ HARNESS = r'''
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cstdarg>
+#include <fcntl.h>
 extern "C" {
 int open(const char *, int, ...);
 long read(int, void *, unsigned long);
@@ -24,6 +26,16 @@ int close(int);
 int unlink(const char *);
 int usleep(unsigned) { return 0; }
 }
+#if defined(__linux__)
+static int hostOpen(const char *p, int f, ...) {
+  if (f == 0x301) f = O_WRONLY | O_CREAT | O_TRUNC;
+  else if (f == 0x109) f = O_WRONLY | O_CREAT | O_APPEND;
+  mode_t m = 0644;
+  if (f & O_CREAT) { va_list ap; va_start(ap, f); m = (mode_t)va_arg(ap, int); va_end(ap); }
+  return ::open(p, f, m);
+}
+#define open hostOpen
+#endif
 #include "src/hud.h"
 using namespace hud;
 static unsigned g_id;

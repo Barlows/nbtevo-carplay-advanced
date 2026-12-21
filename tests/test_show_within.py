@@ -164,8 +164,11 @@ class Menu(unittest.TestCase):
         self.assertEqual([t[2] for t in table], [0, 100, 200, 500, 1000])
         t = (ROOT / 'plugin' / 'CarPlayMenu.xml').read_text()
         app = ET.fromstring(t[t.index('<pluginApps'):]).find('pluginApp')
-        page = [c.get('action') for c in app.find("hmiStates/hmiState[@id='507']/components")]
-        self.assertEqual(page.index('9001'), page.index('8') + 1)  # right under "Turn arrows in cluster and HUD"
+        # 2.0: the "Show directions >" button (9001) on both display pages (Cluster 783, HUD 788), after Effect colour
+        for pid in ('783', '788'):
+            page = [c.get('action') for c in app.find("hmiStates/hmiState[@id='%s']/components" % pid)]
+            self.assertEqual(page.index('9001'), page.index('98') + 1, pid)
+            self.assertLess(page.index('9001'), page.index('120'), pid)
         self.assertEqual(app.find("actions/hmiAction[@id='9001']").get('target'), '9010')
         radios = app.find("hmiStates/hmiState[@id='9010']/components").findall('radiobutton')
         self.assertEqual([(int(r.get('action')), int(r.get('model'))) for r in radios], [t[:2] for t in table])

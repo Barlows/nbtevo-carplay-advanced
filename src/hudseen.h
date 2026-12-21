@@ -132,6 +132,16 @@ void seenSend(u32 now) {
     put32(o + 16, r.hash);
     memcpy(o + 20, r.d, r.n);
   }
+#if defined(__linux__)
+  struct {
+    u16 family;
+    u16 port;  // network order
+    u32 addr;
+    u8 zero[8];
+  } to;  // Linux sockaddr_in (host tests)
+  memset(&to, 0, sizeof to);
+  to.family = 2;
+#else
   struct {
     u8 len, family;
     u16 port;  // network order
@@ -141,6 +151,7 @@ void seenSend(u32 now) {
   memset(&to, 0, sizeof to);
   to.len = sizeof to;
   to.family = 2;
+#endif
   to.port = (u16)((g_seenPort & 255) << 8 | (g_seenPort >> 8 & 255));
   to.addr = 0x0100007fu;  // 127.0.0.1 in network order
   g_seenSendto(g_seenFd, b, sizeof b, 0x80 /* MSG_DONTWAIT */, &to, sizeof to);

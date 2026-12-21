@@ -64,7 +64,8 @@ int main(int argc, char **argv) {  // mode in out
     return 0;
   } else if (!strcmp(k, "formcounts")) {
     pbw::Slot sl;
-    printf("%s %u %u %u\n", pbw::formName(pbw::commonForm(b, n, sl)), sl.selects, sl.slots, sl.panels);
+    pbw::Form f = pbw::commonForm(b, n, sl);  // before its counts are read: their order in printf is unspecified
+    printf("%s %u %u %u\n", pbw::formName(f), sl.selects, sl.slots, sl.panels);
     return 0;
   }
   if (!m) return 3;
@@ -94,7 +95,11 @@ KNOWN = {
 # common layouts of PSdZData's NBT Evo HMI SWFL (swfl_00002720): 006's slot keyed on IsCarPlayFullscreen with the build's own name
 # indices (pbw::hasFullscreenIndexed), nothing written
 KNOWN_IDX = {
+    '006_025_001': 'f121ae14fe9edb17d8c5d68bc441dbce6f501c6ca3f018cc5918e0c7f6718bec',   # ID5_1807-490-1809H Build 29
+    '006_027_001': 'd98e1d59002fdee9253487bc9adbbf0685b62e0f14669c6b3b00401927095ba7',   # ID5_1811-490-1827D Build 34
     '007_001_016': '526e9481e0a632abd39dd0269306e996a5b1190809d8fa2d8d0e339d0ab5fee0',   # ID5_1911-490-1922A Build 22
+    '007_005_013': '72c9666699acd7af9cc8109f6a97f6e122ce50f0d3da5e9f26ea5fb3c984a4f0',   # ID5_1911-490-1922L Build 32
+    '007_007_008': '88605f6740244ad2fd813ccbe5d63f389d0632575bbd861c6d6702312685881d',   # ID5_2003-490-1936A Build 1
     '007_030_001': '15e70b99e173097efbca1b410949be432e62375eff6c2868fcf8a15759f27b48',   # ID5_2103-520-2051A Build 37
     '007_039_008': '2e3c3b37f4c602f50cff9413e0412aca31b271c7ae02b7b575ae4d4a13acf3b0',   # ID5_2111-540-2142A Build 28
 }
@@ -299,7 +304,7 @@ class Layout(unittest.TestCase):
         r = subprocess.run([str(self.exe), mode, str(src), str(out)], capture_output=True)
         self.assertIn(r.returncode, (0, 3), r.stderr)
         self.last_stdout = r.stdout.decode().strip()
-        if mode in ('bmw006', 'bmwnamed', 'bmwidx', 'brand'):
+        if mode in ('bmw006', 'bmwnamed', 'brand', 'bmwidx'):
             return r.returncode == 0
         return out.read_bytes() if r.returncode == 0 else None
 
@@ -479,7 +484,7 @@ class Layout(unittest.TestCase):
         self.assertFalse(self.run_h('bmwidx', other + good))                # ...but only one ('other' holds a second)
 
     def test_bmwidx_synthetic(self):
-        """1807-490 Build 29 (issue #59), 1911 / 2103 / 2111: 006's slot with the build's own name indices, found by shape."""
+        """Indexed layouts including 1807 Build 29 (issue #59): 006's slot with the build's own name indices, found by shape."""
         def ix(i, kind):
             return ld(1, vi(1, i)) + ld(2, vi(4, kind))
         def slot(flag=(2276, 0), on=(4683, 4), off=(25912, 4), d=(23831, 4), h=(4399, 1), sel_ops=None):
@@ -705,8 +710,7 @@ class Layout(unittest.TestCase):
             self.assertIsNone(self.run_h(mode, src), mode)
 
     def test_real_bmwidx(self):
-        """<CPA_LAYOUTS>/007_001_016, 007_030_001, 007_039_008/.../ro/common/widget/generated/Spec_State_Merged.pbw (PSdZData's
-        HMI SWFL 1911 / 2103 / 2111): keyed on IsCarPlayFullscreen by index, found by shape; every other check refuses them."""
+        """<CPA_LAYOUTS>/<SWFL>/.../ro/common/widget/generated/Spec_State_Merged.pbw (see KNOWN_IDX): keyed on IsCarPlayFullscreen by index, found by shape; every other check refuses them."""
         seen = 0
         for build, want in KNOWN_IDX.items():
             if not LAYOUTS or not (LAYOUTS / build).is_dir():
