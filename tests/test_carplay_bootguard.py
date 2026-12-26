@@ -199,6 +199,14 @@ class BootGuard(unittest.TestCase):
         self.boot(good=True)
         self.assertEqual(self.strikes(), 1)
 
+    def test_early_start_needs_no_pipe_manager(self):
+        # QNX ksh exits even inside an if when a pipe cannot be created before the guard.
+        early = BOOT.read_text().split('# Bootloop guard.', 1)[0]
+        for line in early.splitlines():
+            code = line.split('#', 1)[0].replace('||', '')
+            self.assertNotIn('|', code)
+            self.assertNotIn('$(', code.replace('$((', ''))
+
     def test_boot_removes_legacy_route(self):
         self.pps.write_text('@routeguidance\nroute_state:n:1\n')
         self.boot()

@@ -18,11 +18,18 @@ on=; for f in fullscreen remap_knob remap_touchpad two_finger media_gestures hud
 log "start, switches in $D:${on:- none}"
 
 # Older versions kept the route on disk. At boot, before either reader or writer starts, retire that legacy file too.
-if route_hmi=$(pidin -p HmiMain3D 2>/dev/null) && route_ipod=$(pidin -p mm-ipod 2>/dev/null) &&
-   [ "$(echo "$route_hmi" | grep -c HmiMain3D)" = 0 ] && [ "$(echo "$route_ipod" | grep -c mm-ipod)" = 0 ]; then
+# Early QNX startup can precede the pipe manager. Even command substitution can stop ksh here.
+route_idle() {
+  pidin -p "$1" > "$route_check" 2>/dev/null || return 1
+  grep -q "$1" "$route_check"
+  [ "$?" -eq 1 ]  # only a confirmed absence, never a failed lookup
+}
+route_check=${LOG%/*}/carplaymenu-route-$$
+if route_idle HmiMain3D && route_idle mm-ipod; then
   cpa_route="${CPM_ROUTE_PPS:-/fs/sda1/iap/pps/routeguidance}"
   rm -f "$cpa_route" "$cpa_route.tmp" "$cpa_route".carplaymenu.*
 fi
+rm -f "$route_check"
 
 # Bootloop guard. This script writes $D/boot_pending at every boot; the plugin deletes it once the HMI has run with it for a minute
 # (kStableS in cpm.cpp). Still there at the next boot = that boot failed (an HMI crash and watchdog reset, or a power cut within the
